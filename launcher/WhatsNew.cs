@@ -19,6 +19,11 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.52",
+            "  •  Numpad 1-9 in the game now also takes a picture; up to 3 go with your report.",
+            "  •  Report a problem: one window, four steps, one Send button.",
+            "  •  Hardware & ID: FPS by card series and by frame generation, measured in play only.",
+            "",
             "IN 0.3.51",
             "  •  FPS back on RTX 30/40 and 8 GB cards: Modest PC and Ultra Low at 540p again (720p cost the CPU 20 ms a frame).",
             "  •  VIctory frame generation up to 4X: at 5X-10X the game itself fell to 4-8 FPS. A saved 6X-10X plays as 4X.",
@@ -244,6 +249,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.52",
+            "  •  O Numpad 1-9 no jogo tira tambem uma foto; ate 3 vao com o teu relatorio.",
+            "  •  Reportar um problema: uma janela, quatro passos, um botao Enviar.",
+            "  •  Hardware & ID: FPS por serie de placa e por geracao de frames, medidos so em jogo.",
+            "",
             "NA 0.3.51",
             "  •  FPS de volta nas RTX 30/40 e placas de 8 GB: PC modesto e Ultra baixo outra vez a 540p (720p custava 20 ms ao CPU).",
             "  •  Geracao de frames VIctory ate 4X: de 5X a 10X o jogo caia para 4-8 FPS. Um 6X-10X guardado joga como 4X.",
@@ -469,6 +479,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.52",
+            "  •  Pavé num. 1-9 en jeu prend aussi une image ; jusqu'à 3 partent avec ton rapport.",
+            "  •  Signaler un problème : une fenêtre, quatre étapes, un bouton Envoyer.",
+            "  •  Matériel & ID : FPS par série de carte et par génération d'images.",
+            "",
             "DANS LA 0.3.51",
             "  •  Les FPS de retour sur RTX 30/40 et cartes de 8 Go : PC modeste et Ultra bas de nouveau en 540p.",
             "  •  Génération d'images VIctory jusqu'à 4X : de 5X à 10X le jeu tombait à 4-8 FPS. Un 6X-10X gardé joue en 4X.",

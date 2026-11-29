@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -186,6 +187,12 @@ namespace VIctoryLauncher
             var marks = new List<string>();
             int hitches = 0, hitchFrames = 0, drops = 0;
             double longest = 0;
+            // The engine's 5-second frame lines in play (1,500 draws a frame and more, after the first 90 s), from
+            // the whole log: the log sent is only its end, a few seconds of play when the engine says much.
+            var fps = new List<double>(); var prep = new List<double>(); var gpu = new List<double>(); var draws = new List<double>();
+            DateTime first = DateTime.MinValue;
+            var frameLine = new System.Text.RegularExpressions.Regex(@"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d+Z\s+INFO victory_gpu::host: ([\d.]+) fps, [\d.]+ ms/frame \(([\d.]+) preparing.*?; ([\d.]+) on the GPU.*?(\d+) draws/frame");
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
             try
             {
                 using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -201,6 +208,22 @@ namespace VIctoryLauncher
                             var m = System.Text.RegularExpressions.Regex.Match(text, @"^MARK (\d) ([A-Z ]+?) at");
                             if (m.Success) { var k = m.Groups[1].Value + " " + m.Groups[2].Value; int n; kinds.TryGetValue(k, out n); kinds[k] = n + 1; }
                             marks.Add(text.Length > 200 ? text.Substring(0, 200) : text);
+                            continue;
+                        }
+                        if (line.Contains(" fps, ") && line.Contains("victory_gpu::host"))
+                        {
+                            var fm = frameLine.Match(System.Text.RegularExpressions.Regex.Replace(line, @"\[[0-9;]*m", ""));
+                            DateTime t;
+                            if (fm.Success && DateTime.TryParse(fm.Groups[1].Value, inv, System.Globalization.DateTimeStyles.None, out t))
+                            {
+                                if (first == DateTime.MinValue) first = t;
+                                double d = double.Parse(fm.Groups[5].Value, inv);
+                                if ((t - first).TotalSeconds >= 90 && d >= 1500)
+                                {
+                                    fps.Add(double.Parse(fm.Groups[2].Value, inv)); prep.Add(double.Parse(fm.Groups[3].Value, inv));
+                                    gpu.Add(double.Parse(fm.Groups[4].Value, inv)); draws.Add(d);
+                                }
+                            }
                             continue;
                         }
                         if (line.Contains("HITCH at "))
@@ -221,6 +244,11 @@ namespace VIctoryLauncher
             var sb = new StringBuilder();
             sb.AppendLine("Problem marks: " + (kinds.Count == 0 ? "none" : string.Join(", ", kinds.Select(kv => kv.Key + " x" + kv.Value).ToArray())));
             sb.AppendLine(string.Format("Hitches: {0} frames in {1} lines (the longest {2:0} ms)   FPS drops: {3}", hitchFrames, hitches, longest, drops));
+            Func<List<double>, double, double> pick = (v, q) => { var o = v.OrderBy(x => x).ToList(); return o[Math.Min(o.Count - 1, (int)(q * o.Count))]; };
+            if (fps.Count >= 3)
+                sb.AppendLine(string.Format(inv, "FPS in play: median {0:0.0}, slowest 5% {1:0.0}, best 5% {2:0.0} ({3} lines)   CPU preparing {4:0} ms, GPU {5:0.0} ms, {6:0} draws a frame",
+                    pick(fps, 0.5), pick(fps, 0.05), pick(fps, 0.95), fps.Count, pick(prep, 0.5), pick(gpu, 0.5), pick(draws, 0.5)));
+            else sb.AppendLine("FPS in play: not enough (" + fps.Count + " lines)");
             foreach (var m in marks.Skip(Math.Max(0, marks.Count - 20))) sb.AppendLine("  " + m);
             return sb.ToString();
         }
@@ -256,32 +284,116 @@ namespace VIctoryLauncher
                 {
                     // (Read here, not before the thread: this can be the thread that waits for the game, and it must not throw.)
                     var viId = (hwNow ?? ReadHardware()).Id;
-                    byte[] data;
-                    using (var mem = new MemoryStream())
+                    // With the pictures first; a report box that still takes 400 KB (before 0.3.52) answers 413, and the
+                    // log goes again without them.
+                    foreach (var withPhotos in new[] { true, false })
                     {
-                        using (var z = new ZipArchive(mem, ZipArchiveMode.Create, true))
+                        byte[] data;
+                        using (var mem = new MemoryStream())
                         {
-                            Put(z, "summary.txt", Encoding.UTF8.GetBytes(summary));
-                            Put(z, Path.GetFileName(log), Encoding.UTF8.GetBytes(Scrub(Tail(log, SessionTail))));
+                            using (var z = new ZipArchive(mem, ZipArchiveMode.Create, true))
+                            {
+                                Put(z, "summary.txt", Encoding.UTF8.GetBytes(summary));
+                                Put(z, Path.GetFileName(log), Encoding.UTF8.GetBytes(Scrub(Tail(log, SessionTail))));
+                                // The pictures of this game's problem marks, at most three (the last ones), small JPEGs.
+                                int k = 0;
+                                if (withPhotos)
+                                    foreach (var p in MarkPhotos(started, ended, 3))
+                                    {
+                                        var jpg = PhotoJpeg(p);
+                                        if (jpg != null) Put(z, "photo-" + (++k) + "-" + Path.GetFileNameWithoutExtension(p) + ".jpg", jpg);
+                                    }
+                            }
+                            data = mem.ToArray();
                         }
-                        data = mem.ToArray();
+                        if (data.Length > MaxSessionUpload) continue;
+                        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+                        var req = (HttpWebRequest)WebRequest.Create(ReportEndpoint);
+                        req.Method = "POST";
+                        req.ContentType = "application/zip";
+                        req.UserAgent = "Julias-Launcher";
+                        req.Timeout = 60000;
+                        req.Headers["X-VI-Id"] = viId;
+                        req.Headers["X-VI-Kind"] = "session";
+                        req.ContentLength = data.Length;
+                        try
+                        {
+                            using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+                            using (var r = (HttpWebResponse)req.GetResponse()) { }
+                        }
+                        catch (WebException e)
+                        {
+                            var r = e.Response as HttpWebResponse;
+                            bool tooBig = r != null && (int)r.StatusCode == 413;
+                            if (r != null) r.Close();
+                            if (tooBig && withPhotos) continue;
+                            throw;
+                        }
+                        break;
                     }
-                    if (data.Length > MaxUpload) return;
-                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
-                    var req = (HttpWebRequest)WebRequest.Create(ReportEndpoint);
-                    req.Method = "POST";
-                    req.ContentType = "application/zip";
-                    req.UserAgent = "Julias-Launcher";
-                    req.Timeout = 60000;
-                    req.Headers["X-VI-Id"] = viId;
-                    req.Headers["X-VI-Kind"] = "session";
-                    req.ContentLength = data.Length;
-                    using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
-                    using (var r = (HttpWebResponse)req.GetResponse()) { }
                     SafeLog(L("Game log sent to edupode.", "Log do jogo enviada ao edupode.", "Log du jeu envoyé à edupode."));
                 }
                 catch (Exception) { }
             }) { IsBackground = true }.Start();
+        }
+
+        // What the report box takes for a game's log (server/hardware-worker MAX_SESSION).
+        const int MaxSessionUpload = 1000 * 1024;
+
+        // Where the game saves a picture of each problem mark (VICTORY_MARK_SHOTS); pictures older than 14 days go.
+        string PhotosDir()
+        {
+            var dir = Path.Combine(dataRoot, "photos");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                foreach (var p in Directory.GetFiles(dir))
+                    if (File.GetLastWriteTime(p) < DateTime.Now.AddDays(-14)) File.Delete(p);
+            }
+            catch (Exception) { }
+            return dir;
+        }
+
+        // The pictures of problem marks taken between `from` and `to`, the last `most` of them, oldest first.
+        List<string> MarkPhotos(DateTime from, DateTime to, int most)
+        {
+            try
+            {
+                return Directory.GetFiles(PhotosDir(), "mark-*.png")
+                    .Where(p => { var t = File.GetLastWriteTime(p); return t >= from.AddSeconds(-5) && t <= to.AddSeconds(30); })
+                    .OrderBy(File.GetLastWriteTime).Reverse().Take(most).Reverse().ToList();
+            }
+            catch (Exception) { return new List<string>(); }
+        }
+
+        // A picture as a JPEG at most 960 pixels wide (about 60-120 KB), for a report; null if it cannot be read.
+        static byte[] PhotoJpeg(string path)
+        {
+            try
+            {
+                using (var src = Image.FromFile(path))
+                {
+                    double k = Math.Min(1.0, 960.0 / src.Width);
+                    int w = Math.Max(1, (int)(src.Width * k)), h = Math.Max(1, (int)(src.Height * k));
+                    using (var bmp = new Bitmap(w, h))
+                    {
+                        using (var g = Graphics.FromImage(bmp))
+                        {
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.DrawImage(src, 0, 0, w, h);
+                        }
+                        var codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                        var ps = new EncoderParameters(1);
+                        ps.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 72L);
+                        using (var mem = new MemoryStream())
+                        {
+                            bmp.Save(mem, codec, ps);
+                            return mem.ToArray();
+                        }
+                    }
+                }
+            }
+            catch (Exception) { return null; }
         }
 
         static void Put(ZipArchive z, string name, byte[] bytes)
@@ -321,6 +433,9 @@ namespace VIctoryLauncher
             sb.AppendLine("CPU: " + h.Cpu + "   RAM: " + h.RamGb + " GB   Board: " + h.BoardMaker + " " + h.Board);
             sb.AppendLine("Windows: " + h.Os + "   Disk: " + h.Disk + (h.Laptop ? "   laptop" : ""));
             sb.AppendLine("Shaders cached: " + shaderFiles);
+            // The launcher's own measures (from 0.3.52): the PC test and the frame generation the game ran with.
+            sb.AppendLine("PC test: " + (pcTest != null ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} (one core {1:0}, all cores {2:0}, copies {3:0.0} GB/s; edupode's PC = 100)", pcTest.Score, pcTest.Single, pcTest.Multi, pcTest.Copy) : "not run")
+                + "   Frame generation: " + (lastFrameGen ?? "?") + "   Automatic settings: " + (AutoOn ? "on" : "off") + "   Logical cores: " + Environment.ProcessorCount);
             sb.AppendLine(ExeLine());
             sb.AppendLine(GameFolderListing(folder, false));
             if (dumpWarning != null) sb.AppendLine("Incomplete game: " + dumpWarning);

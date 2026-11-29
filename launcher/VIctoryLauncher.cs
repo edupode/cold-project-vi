@@ -2145,6 +2145,8 @@ namespace VIctoryLauncher
             // whose pipeline AMD's compiler faults on. F1's HEAT HAZE AND DECAL DEFRAG = RUN still runs the first two.
             set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? ",f16876929fa64f9f" : ""));
 
+            // A picture of the game each time the player marks a problem (Numpad/Alt + 1-9), for the reports.
+            set("VICTORY_MARK_SHOTS", PhotosDir());
             var m = Selected;
             // (0.3.50 drew Modest PC and Ultra Low at 720p on 8 GB cards: Modest PC without frame generation fell from
             // 11.7 to 8.1 FPS in the players' reports, the CPU's preparing from 38 to 58 ms a frame, as the engine copies
@@ -2256,6 +2258,7 @@ namespace VIctoryLauncher
             // The F3 panel's "FRAME GEN" line: the driver's frame generation runs outside the emulator.
             set("VICTORY_PANEL_FRAMEGEN", !smoothBox.Checked ? "OFF" : rtxFrameGen ? "SMOOTH MOTION" : NvSmoothHere ? "NVSMOOTH30"
                 : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "FSR 3" : OwnFrameGen ? (AutoViFg ? "VI 4X" : "VI " + (FgChoice == "vi" ? ViX : 2) + "X") : "OFF");
+            lastFrameGen = e["VICTORY_PANEL_FRAMEGEN"];
             // The game ends with this code to be started again by the launcher (crates\victory-gpu\src\host\menu.rs,
             // restart); the first start of a new victory.exe plays 10 seconds (as VIctory-NVIDIA has it since c1cbdc9) and asks for it (it would stay near 14 FPS).
             set("VICTORY_RESTART_EXIT", RestartExitCode.ToString());

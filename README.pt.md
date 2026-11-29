@@ -160,6 +160,9 @@ e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC empres
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
 
+**0.3.52:** uma foto em cada marca de problema (Numpad 1-9), até 3 num relatório, uma janela de Reportar um problema mais simples,
+FPS por série de placa e geração de frames em Hardware & ID.
+
 **0.3.51:** FPS de volta nas RTX 30/40 e placas de 8 GB (PC modesto e Ultra baixo outra vez a 540p, geração de frames VIctory
 até 4X), menu de cheats no F8 (experimental) e mods (docs/MODS.md).
 

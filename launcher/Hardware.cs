@@ -666,14 +666,19 @@ namespace VIctoryLauncher
         // A game's FPS from its log: the engine's "victory_gpu::host: N fps, ..." lines every 5 seconds, the first
         // 90 seconds left out (loading). Kept for the next hardware report only after 3 minutes or more of play:
         // the median and the slowest 5 %, the preset, the engine and this launcher's version.
+        // The frame generation the last game ran with, as its F3 panel names it (VICTORY_PANEL_FRAMEGEN), for KeepFps.
+        string lastFrameGen;
+
         void KeepFps(string log, DateTime started, DateTime ended)
         {
             try
             {
                 if ((ended - started).TotalMinutes < 3 || log == null || !File.Exists(log)) return;
-                var fps = new List<double>();
+                var fps = new List<double>(); var cpu = new List<double>(); var gpu = new List<double>();
                 var ansi = new Regex("\x1b\\[[0-9;]*m");
-                var line = new Regex(@"victory_gpu::host:\s+([0-9]+(?:\.[0-9]+)?) fps,");
+                // In play only (1,500 draws a frame and more: menus and loading screens draw a few hundred), with
+                // the frame's CPU preparing and GPU time (from 0.3.52).
+                var line = new Regex(@"victory_gpu::host:\s+([0-9]+(?:\.[0-9]+)?) fps, [0-9.]+ ms/frame \(([0-9.]+) preparing.*?; ([0-9.]+) on the GPU.*?(\d+) draws/frame");
                 var stamp = new Regex(@"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)");
                 DateTime first = DateTime.MinValue;
                 using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -693,8 +698,15 @@ namespace VIctoryLauncher
                             if (first == DateTime.MinValue) first = at;
                             if ((at - first).TotalSeconds < 90) continue;
                         }
-                        double v;
-                        if (double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && v > 0 && v < 1000) fps.Add(v);
+                        double v, c, g; int d;
+                        var ci = System.Globalization.CultureInfo.InvariantCulture;
+                        if (!int.TryParse(m.Groups[4].Value, out d) || d < 1500) continue;
+                        if (double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, ci, out v) && v > 0 && v < 1000)
+                        {
+                            fps.Add(v);
+                            if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, ci, out c)) cpu.Add(c);
+                            if (double.TryParse(m.Groups[3].Value, System.Globalization.NumberStyles.Float, ci, out g)) gpu.Add(g);
+                        }
                     }
                 }
                 if (fps.Count < 12) return; // under a minute of measured play
@@ -707,6 +719,10 @@ namespace VIctoryLauncher
                 WriteSetting("fps_preset", modeIndex >= 0 && modeIndex < ModeKeys.Length ? ModeKeys[modeIndex] : "Recommended");
                 WriteSetting("fps_engine", UseAmdEngine ? "amd" : (ReadSetting("engine") ?? "edupode"));
                 WriteSetting("fps_version", Updater.Version);
+                cpu.Sort(); gpu.Sort();
+                WriteSetting("fps_cpu_ms", cpu.Count > 0 ? Math.Min(999, cpu[cpu.Count / 2]).ToString("0.0", inv) : "");
+                WriteSetting("fps_gpu_ms", gpu.Count > 0 ? Math.Min(999, gpu[gpu.Count / 2]).ToString("0.0", inv) : "");
+                WriteSetting("fps_framegen", lastFrameGen ?? "off");
                 // Sent with the next hardware report, even on a day one was already sent.
                 WriteSetting("share_sent", "");
                 Log(string.Format(inv, L("This game: {0:0.0} FPS median, {1:0.0} in the slowest 5 %.", "Este jogo: {0:0.0} FPS de mediana, {1:0.0} nos 5 % mais lentos.", "Cette partie : {0:0.0} FPS médians, {1:0.0} dans les 5 % les plus lents."), median, low));
@@ -723,7 +739,8 @@ namespace VIctoryLauncher
             Func<string, string> num = k => { double v; return double.TryParse(ReadSetting(k), System.Globalization.NumberStyles.Float, inv, out v) && v >= 0 && v <= 1000 ? v.ToString("0.0", inv) : "0"; };
             Func<string, string> str = k => { var v = ReadSetting(k) ?? ""; return Json(v.Length > 40 ? v.Substring(0, 40) : v); };
             return ",\n  \"fps_median\": " + num("fps_median") + ",\n  \"fps_low\": " + num("fps_low") + ",\n  \"fps_minutes\": " + num("fps_minutes")
-                + ",\n  \"fps_preset\": " + str("fps_preset") + ",\n  \"fps_engine\": " + str("fps_engine") + ",\n  \"fps_version\": " + str("fps_version");
+                + ",\n  \"fps_preset\": " + str("fps_preset") + ",\n  \"fps_engine\": " + str("fps_engine") + ",\n  \"fps_version\": " + str("fps_version")
+                + (string.IsNullOrEmpty(ReadSetting("fps_cpu_ms")) ? "" : ",\n  \"fps_cpu_ms\": " + num("fps_cpu_ms") + ",\n  \"fps_gpu_ms\": " + num("fps_gpu_ms") + ",\n  \"fps_framegen\": " + str("fps_framegen"));
         }
 
         // Exactly what the report holds: hardware and the ID, nothing else (and the last game's FPS, FpsJson).

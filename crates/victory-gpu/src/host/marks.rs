@@ -203,6 +203,12 @@ fn mark(s: &mut State, i: usize, now: Instant) {
         i + 1
     );
     s.banner = Some((format!("MARKED {}: {kind}  (IN THE LOG)", i + 1), now));
+    // A picture of the moment for the report (the next frame), named by the mark and the time.
+    #[cfg(all(windows, feature = "diagnostics"))]
+    {
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        crate::capture::snap(format!("mark-{}-{}-{secs}", i + 1, kind.replace(' ', "_").to_ascii_lowercase()));
+    }
     s.recorded = Some((i, now));
     // (Off this thread: Beep waits for the sound to end.)
     std::thread::spawn(|| {
