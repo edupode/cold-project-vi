@@ -162,6 +162,9 @@ de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC pr
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
 
+**0.3.50 :** plus de plantage au démarrage quand un torrent ou un antivirus tient un fichier du jeu ouvert, un test du PC de 3 secondes
+choisit des réglages allégés pour les processeurs plus lents, PC modeste et Ultra bas en 720p sur les cartes de 8 Go.
+
 **0.3.49 :** la défragmentation des décalques et le heat haze de nouveau coupés (plus de FPS, sans traînées derrière les
 personnages), le plantage au démarrage des Radeon RX 9000 corrigé, DLSS Frame Generation automatique sur RTX 20/30, VIctory 4X sur GTX, VIctory 2X-10X dans la page Jouer, la fenêtre nommée « Revamped Julias - VIctory by edupode ».
 

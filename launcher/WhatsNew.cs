@@ -19,6 +19,11 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.50",
+            "  •  No more crash at the start when another program (a torrent client, an antivirus) holds a game file open.",
+            "  •  A 3-second PC test picks the settings: lighter game settings for slower processors.",
+            "  •  Modest PC and Ultra Low at 720p on 8 GB cards: a sharper picture, the same FPS.",
+            "",
             "IN 0.3.49",
             "  •  The decal defrag and the heat haze left out again: more FPS, no smears or dark blocks behind characters.",
             "  •  Radeon RX 9000: no more crash at the start (a shader AMD's driver failed to compile is skipped).",
@@ -234,6 +239,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.50",
+            "  •  Acabou o crash no arranque quando outro programa (torrent, antivirus) tem um ficheiro do jogo aberto.",
+            "  •  Um teste do PC de 3 segundos escolhe as definicoes: definicoes do jogo mais leves para processadores mais lentos.",
+            "  •  PC modesto e Ultra baixo a 720p em placas de 8 GB: imagem mais nitida, os mesmos FPS.",
+            "",
             "NA 0.3.49",
             "  •  O desfragmentador de decals e o heat haze de fora outra vez: mais FPS, sem arrastos nem blocos escuros nas personagens.",
             "  •  Radeon RX 9000: acabou o crash no arranque (um shader que o driver da AMD nao compilava e saltado).",
@@ -449,6 +459,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.50",
+            "  •  Plus de plantage au démarrage quand un autre programme (torrent, antivirus) tient un fichier du jeu ouvert.",
+            "  •  Un test du PC de 3 secondes choisit les réglages : réglages du jeu allégés pour les processeurs plus lents.",
+            "  •  PC modeste et Ultra bas en 720p sur les cartes de 8 Go : une image plus nette, les mêmes FPS.",
+            "",
             "DANS LA 0.3.49",
             "  •  La défragmentation des décalques et le heat haze de nouveau coupés : plus de FPS, sans traînées derrière les personnages.",
             "  •  Radeon RX 9000 : plus de plantage au démarrage (un shader que le pilote AMD ne compilait pas est sauté).",

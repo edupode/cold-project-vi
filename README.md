@@ -183,6 +183,9 @@ fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card,
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
 
+**0.3.50:** no more start crash when a torrent client or antivirus holds a game file open, a 3-second PC test picks lighter
+settings for slower processors, Modest PC and Ultra Low at 720p on 8 GB cards.
+
 **0.3.49:** the decal defrag and heat haze left out again (more FPS, no smears behind characters), the Radeon RX 9000
 start crash fixed (a shader AMD's compiler fails on is skipped), DLSS Frame Generation automatic on RTX 20/30, VIctory 4X on GTX, VIctory 2X-10X on the Play page, the window called "Revamped Julias - VIctory by edupode".
 

@@ -942,6 +942,39 @@ namespace VIctoryLauncher
 
         // The preset for this PC: the lightest for integrated graphics, 16 GB of RAM or 6 GB of video memory or less;
         // Modest PC under 10 GB of video memory or 24 GB of RAM; else Recommended.
+        // The PC test's result for this PC (PcTest.cs), null until it ran here.
+        PcTest.Result pcTest;
+        string HwKey { get { return (gpuName ?? "") + "|" + Math.Round(vramGb) + "|" + Math.Round(ramGb) + "|" + Environment.ProcessorCount; } }
+
+        // Runs the PC test once for this PC (again when its parts change), on a thread of its own; when it ends, the
+        // automatic settings are picked again with it.
+        void StartPcTest()
+        {
+            if (ReadSetting("pc_test_hw") == HwKey) { pcTest = PcTest.Result.Load(ReadSetting("pc_test")); if (pcTest != null) return; }
+            Log(L("Testing this PC's processor and memory (3 seconds), to pick its settings...", "A testar o processador e a memoria deste PC (3 segundos), para escolher as definicoes...", "Test du processeur et de la mémoire de ce PC (3 secondes), pour choisir ses réglages..."));
+            var t = new Thread(() =>
+            {
+                PcTest.Result r = null;
+                try { r = PcTest.Run(); } catch (Exception) { }
+                if (r == null) return;
+                try
+                {
+                    BeginInvoke(new Action(() =>
+                    {
+                        pcTest = r;
+                        WriteSetting("pc_test", r.Save()); WriteSetting("pc_test_hw", HwKey);
+                        Log(string.Format(L("PC test: {0} (edupode's PC = 100; one core {1:0}, all cores {2:0}, memory copies {3:0.0} GB/s).",
+                                            "Teste do PC: {0} (PC do edupode = 100; um nucleo {1:0}, todos os nucleos {2:0}, copias de memoria {3:0.0} GB/s).",
+                                            "Test du PC : {0} (PC d'edupode = 100 ; un cœur {1:0}, tous les cœurs {2:0}, copies mémoire {3:0.0} Go/s)."),
+                            r.Score, r.Single, r.Multi, r.Copy));
+                        if (AutoOn) AutoBest(false, true);
+                    }));
+                }
+                catch (Exception) { }
+            }) { IsBackground = true, Name = "pc-test" };
+            t.Start();
+        }
+
         int BestMode()
         {
             if (integratedOnly || (ramGb > 0 && ramGb <= 16.5) || (vramGb > 0 && vramGb <= 6.5)) return ModeUltraLow;
@@ -949,7 +982,7 @@ namespace VIctoryLauncher
             return 0;
         }
 
-        void AutoBest(bool loud)
+        void AutoBest(bool loud, bool repick = false)
         {
             // The preset is picked for this PC only when asked ("Automatic for this PC"), on a PC whose preset was
             // never picked, or after its card or memory changed; otherwise the one it plays with stays. 0.3.21 picked
@@ -957,9 +990,13 @@ namespace VIctoryLauncher
             // Low, which ended in its first frame.
             var hw = (gpuName ?? "") + "|" + Math.Round(vramGb) + "|" + Math.Round(ramGb);
             var known = ReadSetting("auto_hw");
-            bool pick = loud || modeIndex < 0 || (!string.IsNullOrEmpty(known) && known != hw);
+            bool pick = loud || repick || modeIndex < 0 || (!string.IsNullOrEmpty(known) && known != hw);
             int keep = modeIndex;
             Recommended(false);
+            // The PC test (from 0.3.50): a processor well under edupode's (score under 60, about a 6-core of 2019) gets
+            // the game's lighter settings (shorter object distances, fewer small objects), which take work off the CPU
+            // the game waits on; one near it (60 and up) gets Recommended as it is, the setup that ran best there.
+            lighterBox.Checked = pcTest != null && pcTest.Score < 60;
             SelectMode(pick ? BestMode() : keep);
             WriteSetting("auto_hw", hw);
             if (FgChoice != "auto") { WriteSetting("fg_engine", "auto"); rtxFrameGen = canSmooth; FillFgBox(); }
@@ -976,7 +1013,8 @@ namespace VIctoryLauncher
             {
                 WriteSetting("auto_said", Selected.Name);
                 Log(string.Format(L("Automatic settings for this PC: {0}{1}, tested options only.", "Definicoes automaticas para este PC: {0}{1}, so opcoes testadas.", "Réglages automatiques pour ce PC : {0}{1}, options testées seulement."),
-                    Selected.Name, rtxFrameGen ? ", NVIDIA Smooth Motion" : AutoDlssFg ? ", DLSS Frame Generation" : ""));
+                    Selected.Name + (lighterBox.Checked ? L(", lighter game settings (PC test " + pcTest.Score + ")", ", definicoes do jogo mais leves (teste do PC " + pcTest.Score + ")", ", réglages du jeu allégés (test du PC " + pcTest.Score + ")") : ""),
+                    rtxFrameGen ? ", NVIDIA Smooth Motion" : AutoDlssFg ? ", DLSS Frame Generation" : ""));
             }
         }
 
@@ -1939,6 +1977,7 @@ namespace VIctoryLauncher
                     : (vramGb > 0 && vramGb < 10) || (ramGb > 0 && ramGb < 24) ? 2 : 0);
             // Automatic settings: picked again for this PC every time the launcher opens.
             if (AutoOn) AutoBest(false);
+            StartPcTest();
             UpdateBanner();
             UpdateSmooth();
         }
@@ -2107,9 +2146,14 @@ namespace VIctoryLauncher
             set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? ",f16876929fa64f9f" : ""));
 
             var m = Selected;
-            if (m.Scale != null)
+            // Modest PC and Ultra Low at 720p, not 540p, on a card of 8 GB or more (from 0.3.50): they are there for
+            // the PC's memory, and 540p gave no frames back (RTX x60: 10.2 FPS on the 540p presets, 11.2 at 720p; Radeon
+            // players called the picture a "roasted potato", 29/11/2026). The few hundred MB more go to the card.
+            var scale = m.Scale;
+            if ((m.Modest || m.UltraLow) && scale == "0.5" && vramGb >= 7.5 && !integratedOnly) scale = "0.6666667";
+            if (scale != null)
             {
-                set("VICTORY_RENDER_SCALE", m.Scale);
+                set("VICTORY_RENDER_SCALE", scale);
                 set("VICTORY_OWN_UPSCALER", "1");
             }
             if (m.LightTextures)

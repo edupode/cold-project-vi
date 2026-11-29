@@ -160,6 +160,9 @@ e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC empres
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
 
+**0.3.50:** acabou o crash no arranque quando um torrent ou antivírus tem um ficheiro do jogo aberto, um teste do PC de 3 segundos
+escolhe definições mais leves para processadores mais lentos, PC modesto e Ultra baixo a 720p em placas de 8 GB.
+
 **0.3.49:** o desfragmentador de decals e o heat haze de fora outra vez (mais FPS, sem arrastos atrás das personagens), o crash
 de arranque das Radeon RX 9000 corrigido, DLSS Frame Generation automático nas RTX 20/30, VIctory 4X nas GTX, VIctory 2X-10X na página Jogar, a janela chamada "Revamped Julias - VIctory by edupode".
 

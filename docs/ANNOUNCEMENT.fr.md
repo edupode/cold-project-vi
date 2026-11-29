@@ -1,13 +1,11 @@
-## Julia's Launcher 0.3.49 est sortie 🛠️
+## Julia's Launcher 0.3.50 est sortie 🛠️
 
-**Plus de FPS, plus stable**
-🚀 **Deux passes lentes de nouveau coupées pour tous :** la défragmentation des décalques (environ 12 ms par image sur NVIDIA) et le heat haze, qui laissait des traînées et des blocs sombres derrière les personnages. La plupart d'entre vous lançaient les deux sans le savoir (332 de 373 parties récentes). F1 > HEAT HAZE AND DECAL DEFRAG les lance toujours.
-🔴 **Radeon RX 9000 (9070 XT, 9070, 9060 XT) :** le jeu ne se ferme plus au démarrage. Le compilateur de shaders d'AMD plantait dans son pilote sur un shader ; ce shader est sauté sur ces cartes.
-🎞️ **RTX 20/30 :** DLSS Frame Generation devient la génération d'images automatique (via MFG Unlocker), activée avec les réglages automatiques. Dans vos rapports, c'était le choix le plus stable sur ces cartes.
-🟢 **GTX :** VIctory 4X est la génération d'images automatique, coupée jusqu'à ce que tu l'actives (page Jouer, ou F1 pour 2X-10X).
-🎚️ **Toute carte :** VIctory 2X, 4X, 6X, 8X et 10X sont chacun dans la liste de génération d'images de la page Jouer.
-🪟 La fenêtre du jeu s'appelle maintenant "Revamped Julias - VIctory by edupode".
+**Moins de plantages, une image plus nette**
+🧯 **Plus de plantage au démarrage** pour ceux dont le client torrent (qui partage le dossier du jeu) ou l'antivirus tient un fichier du jeu ouvert. Windows refusait le fichier et le jeu s'arrêtait à chaque fois ; il est maintenant partagé.
+🧪 **Test du PC :** le lanceur teste ton processeur et ta mémoire une fois (3 secondes) et choisit tes réglages d'après lui. Le jeu attend le processeur, pas la carte : les processeurs plus lents reçoivent les réglages allégés du jeu (moins d'objets au loin).
+🔍 **PC modeste et Ultra bas en 720p** sur les cartes de 8 Go : dans vos rapports, le 540p ne donnait pas plus de FPS, seulement une image floue.
+🎚️ Toujours là depuis la 0.3.49 : VIctory 2X-10X dans la page Jouer, DLSS Frame Generation automatique sur RTX 20/30.
 
 **Installation**
 🔄 En 0.3.29 ou plus récent elle s'installe toute seule dans les 5 minutes, jeu fermé ; plus ancien : télécharge-la une fois (ci-dessous).
-📥 Nouveau ou sur un ancien lanceur : télécharge **VI-Setup-0.3.49.exe** sur https://github.com/felicienradio/cold-project-vi/releases/latest et lance-le.
+📥 Nouveau ou sur un ancien lanceur : télécharge **VI-Setup-0.3.50.exe** sur https://github.com/felicienradio/cold-project-vi/releases/latest et lance-le.
