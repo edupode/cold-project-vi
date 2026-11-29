@@ -17,6 +17,8 @@
 
 #[cfg(windows)]
 mod ahead;
+/// The F8 cheats menu's search, kept values and mods (`cheats.rs`).
+pub mod cheats;
 mod ambient;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod capture;

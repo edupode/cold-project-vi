@@ -39,6 +39,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
+#[path = "cheats_page.rs"]
+mod cheats_page;
+
 use super::font::glyph;
 use super::{Host, HostList, transition};
 
@@ -140,11 +143,11 @@ const ITEMS: &[Item] = &[
         about: "NVIDIA DLSS DRAWS THE WORLD SMALLER AND REBUILDS IT SHARP. QUALITY LOOKS BEST, PERFORMANCE IS THE FASTEST. RTX CARDS ONLY." },
     Item { var: "VICTORY_DLSS_PRESET", label: "DLSS MODEL", values: &[("", "DEFAULT"), ("k", "K"), ("j", "J"), ("m", "M"), ("l", "L")], live: false,
         about: "THE DLSS MODEL. DEFAULT IS USUALLY BEST, TRY K OR M IF MOVING THINGS SMEAR." },
-    Item { var: "VICTORY_MENU_FRAMEGEN", label: "FRAME GENERATION", values: &[("0", "OFF"), ("2", "2X"), ("3", "3X"), ("4", "4X"), ("5", "5X"), ("6", "6X"), ("7", "7X (VICTORY)"), ("8", "8X (VICTORY)"), ("9", "9X (VICTORY)"), ("10", "10X (VICTORY)")], live: false,
-        about: "MADE-UP FRAMES BETWEEN THE GAME FRAMES: SMOOTHER MOTION, MORE INPUT LAG. OVER 4X THE GUESSES SHOW. 7X-10X: VICTORY FRAME GEN." },
+    Item { var: "VICTORY_MENU_FRAMEGEN", label: "FRAME GENERATION", values: &[("0", "OFF"), ("2", "2X"), ("3", "3X"), ("4", "4X"), ("5", "5X (DLSS)"), ("6", "6X (DLSS)")], live: false,
+        about: "MADE-UP FRAMES BETWEEN THE GAME FRAMES: SMOOTHER MOTION, MORE INPUT LAG. VICTORY FRAME GEN STOPS AT 4X: PAST IT THE GAME FELL TO 4-8 FPS." },
     // DLSS Frame Generation where it runs (RTX 40 and later), else AMD's FSR 3 (2X only, with DLSS upscaling).
-    Item { var: "VICTORY_MENU_FG_TYPE", label: "FRAME GEN TYPE", values: &[("auto", "AUTO"), ("dlss", "DLSS"), ("fsr", "FSR 3 (NEEDS DLSS)"), ("vi", "VICTORY (ANY CARD, TO 10X)")], live: false,
-        about: "DLSS FRAME GEN NEEDS AN RTX 40 OR 50 (RTX 20/30: MFG UNLOCKER). VICTORY RUNS ON ANY CARD, 2X TO 10X, NO GAME DATA." },
+    Item { var: "VICTORY_MENU_FG_TYPE", label: "FRAME GEN TYPE", values: &[("auto", "AUTO"), ("dlss", "DLSS"), ("fsr", "FSR 3 (NEEDS DLSS)"), ("vi", "VICTORY (ANY CARD, TO 4X)")], live: false,
+        about: "DLSS FRAME GEN NEEDS AN RTX 40 OR 50 (RTX 20/30: MFG UNLOCKER). VICTORY RUNS ON ANY CARD, 2X TO 4X, NO GAME DATA." },
     // Someone else's mod (apps\victory\src\play.rs): downloaded at the next start, then loaded.
     Item { var: MFG, label: "MFG UNLOCKER (MOD, RTX 20/30)", values: UNSET_ON, live: false,
         about: "A MOD, NOT OURS: DLSS FRAME GEN ON RTX 20 AND 30 CARDS." },
@@ -824,6 +827,8 @@ pub(super) struct Menu {
     imports: Vec<String>,
     import_at: usize,
     picking: bool,
+    /// The F8 cheats menu, drawn in this box while it is open.
+    cheats: cheats_page::Page,
 }
 
 impl Menu {
@@ -835,7 +840,7 @@ impl Menu {
             crate::SETTINGS_MENU_OPEN.store(true, Ordering::Relaxed);
         }
         let values: Vec<String> = ITEMS.iter().map(|i| get(i.var)).collect();
-        Menu { started: values.clone(), values, at: 0, note: String::new(), changed: true, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false }
+        Menu { started: values.clone(), values, at: 0, note: String::new(), changed: true, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() }
     }
 
     fn open() -> bool {
@@ -1258,6 +1263,11 @@ impl Menu {
     /// A frame was presented: the keys pressed since the last one.
     pub(super) fn frame(&mut self) {
         self.warmup();
+        // The cheats: frozen values written again, mods' calls, and the F8 menu's keys.
+        crate::cheats::frame();
+        if self.cheats.frame() {
+            self.changed = true;
+        }
         let pressed = std::mem::take(&mut *keys().lock().unwrap_or_else(|e| e.into_inner()));
         if pressed.is_empty() {
             return;
@@ -1345,7 +1355,8 @@ impl Menu {
         }
         // Closed: the frame-rate line in the top left corner, if it is wanted and there is a rate, and under it
         // how to mark a problem.
-        let open = Self::open();
+        let cheats = cheats_page::Page::open();
+        let open = Self::open() || cheats;
         let corner = if open { None } else { corner_lines() };
         if !open && corner.is_none() {
             return;
@@ -1372,7 +1383,7 @@ impl Menu {
             self.painted = line.clone();
             self.changed = true;
         }
-        let lines = if self.changed { Some(corner.clone().unwrap_or_else(|| self.rows())) } else { None };
+        let lines = if self.changed { Some(corner.clone().unwrap_or_else(|| if cheats { self.cheats.rows() } else { self.rows() })) } else { None };
         let Some(buffers) = &mut self.buffers else { return };
         if let Some(lines) = lines {
             self.changed = false;
@@ -1462,7 +1473,7 @@ mod tests {
             std::env::remove_var("VICTORY_MENU_FILE");
             std::env::set_var("VICTORY_HOME", &home);
         }
-        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         menu.started = menu.values.clone();
         let dlss = ITEMS.iter().position(|i| i.var == "VICTORY_MENU_DLSS").expect("in the menu");
         menu.change_and_save(dlss, 1);
@@ -1479,7 +1490,7 @@ mod tests {
 
     #[test]
     fn every_line_fits_and_every_character_has_a_picture() {
-        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         menu.started = menu.values.clone();
         for at in 0..ITEMS.len() + ACTIONS.len() {
             menu.at = at;
@@ -1494,7 +1505,7 @@ mod tests {
 
     #[test]
     fn the_link_is_always_right_under_the_note() {
-        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         menu.started = menu.values.clone();
         for note in ["", "SAVED"] {
             menu.note = note.to_owned();
@@ -1551,7 +1562,7 @@ mod tests {
 
     #[test]
     fn values_cycle_both_ways() {
-        let mut menu = Menu { values: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let mut menu = Menu { values: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), started: Vec::new(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         menu.started = menu.values.clone();
         let n = ITEMS[0].values.len();
         for _ in 0..n {
@@ -1565,7 +1576,7 @@ mod tests {
     #[test]
     fn a_shared_save_name_is_shown_in_letters_the_menu_has() {
         let names = vec!["save 2026-11-27 23-45-10.zip".to_owned(), "Jason's boat ~ 100% [\u{e9}] and a very long name that goes on and on.zip".to_owned()];
-        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: ITEMS.len() + IMPORT, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: names, import_at: 0, picking: true };
+        let mut menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: Vec::new(), at: ITEMS.len() + IMPORT, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: names, import_at: 0, picking: true, cheats: cheats_page::Page::new() };
         menu.started = menu.values.clone();
         let check = |menu: &Menu| {
             let lines = menu.lines();
@@ -1629,7 +1640,7 @@ mod tests {
 
     #[test]
     fn the_box_is_painted_in_its_colours_in_every_format() {
-        let menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: ITEMS.iter().map(|_| String::new()).collect(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let menu = Menu { values: ITEMS.iter().map(|_| String::new()).collect(), started: ITEMS.iter().map(|_| String::new()).collect(), at: 0, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         let rows = menu.rows();
         assert_eq!(rows.len(), LINES as usize);
         assert!(rows.iter().all(|r| r.text.len() == r.fg.len()));
@@ -1655,7 +1666,7 @@ mod tests {
     fn dump_the_menu() {
         let Some(folder) = std::env::var_os("VICTORY_MENU_DUMP") else { return };
         let folder = std::path::PathBuf::from(folder);
-        let mut menu = Menu { values: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), started: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), at: 2, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false };
+        let mut menu = Menu { values: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), started: ITEMS.iter().map(|i| i.values[0].0.to_owned()).collect(), at: 2, note: String::new(), changed: false, painted: None, buffers: None, failed: false, imports: Vec::new(), import_at: 0, picking: false, cheats: cheats_page::Page::new() };
         menu.values[1] = "k".to_owned();
         for (name, at) in [("menu.ppm", 2), ("menu-picked-action.ppm", ITEMS.len() + PRELOAD)] {
             menu.at = at;

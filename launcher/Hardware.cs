@@ -235,7 +235,7 @@ namespace VIctoryLauncher
         // experimental), dlss (DLSS Frame Generation, RTX) or fsr (AMD FSR 3), the last two the NVIDIA fork's. A choice the
         // card cannot have falls to none (the box only lists what it can).
         // The multiplier VIctory's own frame generation runs at when chosen on Play (2 to 10, 2 when never chosen).
-        int ViX { get { int x; return int.TryParse(ReadSetting("fg_vi_x"), out x) && x >= 2 && x <= 10 ? x : 2; } }
+        int ViX { get { int x; return int.TryParse(ReadSetting("fg_vi_x"), out x) && x >= 2 ? Math.Min(x, 4) : 2; } }
         // The Play list's key for the choice: VIctory's carries its multiplier ("vi4").
         string FgKey { get { return FgChoice == "vi" ? "vi" + ViX : FgChoice; } }
         string FgChoice { get { var v = ReadSetting("fg_engine"); return v == "smooth" || v == "nvsmooth30" || v == "vi" || v == "dlss" || v == "fsr" || v == "afmf" ? v : "auto"; } }
@@ -258,9 +258,9 @@ namespace VIctoryLauncher
                 add("fsr", L("AMD FSR 3 (with DLSS upscaling, experimental)", "AMD FSR 3 (com o upscaling DLSS, experimental)", "AMD FSR 3 (avec l'upscaling DLSS, expérimental)"));
             if (rtx30 && File.Exists(NvSmoothDll)) add("nvsmooth30", L("NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, expérimental)"));
             if (hasRadeon && !hasNvidia) add("afmf", L("AMD Fluid Motion Frames (Radeon RX 6000+, the driver's)", "AMD Fluid Motion Frames (Radeon RX 6000+, do driver)", "AMD Fluid Motion Frames (Radeon RX 6000+, du pilote)"));
-            // VIctory 2X to 10X, each its own choice (from 0.3.49; before, only 2X here and the rest in F1).
+            // VIctory 2X to 4X, each its own choice (2X-10X in 0.3.49-0.3.50; past 4X the game fell to 4-8 FPS).
             if (!UseAmdEngine && !integratedOnly)
-                foreach (var n in new[] { 2, 4, 6, 8, 10 })
+                foreach (var n in new[] { 2, 3, 4 })
                     add("vi" + n, string.Format(L("VIctory {0}X (any card, experimental)", "VIctory {0}X (qualquer placa, experimental)", "VIctory {0}X (toute carte, expérimental)"), n));
             var i = fgKeys.IndexOf(FgKey);
             fgBox.SelectedIndex = i < 0 ? 0 : i;
@@ -318,7 +318,7 @@ namespace VIctoryLauncher
                                             : L("DLSS Frame Generation 2X, with DLSS upscaling", "DLSS Frame Generation 2X, com o upscaling DLSS", "DLSS Frame Generation 2X, avec l'upscaling DLSS");
             if (FsrFgHere) return L("AMD FSR 3 frame generation 2X", "Geracao de frames AMD FSR 3 2X", "Génération d'images AMD FSR 3 2X");
             if (AfmfHere) return L("AMD Fluid Motion Frames: the Radeon driver's, about twice the FPS shown (on for every game while on)", "AMD Fluid Motion Frames: do driver Radeon, cerca do dobro dos FPS mostrados (ligado para todos os jogos enquanto ligado)", "AMD Fluid Motion Frames : celle du pilote Radeon, environ deux fois les FPS affichés (pour tous les jeux tant qu'activé)");
-            if (AutoViFg) return L("VIctory 4X: three frames between each two of the game's (GTX, automatic, experimental; F1 changes 2X-10X)", "VIctory 4X: tres frames entre cada dois do jogo (GTX, automatico, experimental; o F1 muda 2X-10X)", "VIctory 4X : trois images entre chaque deux du jeu (GTX, automatique, expérimental ; F1 change 2X-10X)");
+            if (AutoViFg) return L("VIctory 4X: three frames between each two of the game's (GTX, automatic, experimental; F1 changes 2X-4X)", "VIctory 4X: tres frames entre cada dois do jogo (GTX, automatico, experimental; o F1 muda 2X-4X)", "VIctory 4X : trois images entre chaque deux du jeu (GTX, automatique, expérimental ; F1 change 2X-4X)");
             if (OwnFrameGen) return L("VI frame generation: any card, a frame between each two (experimental)", "Geracao de frames VI: qualquer placa, um frame entre cada dois (experimental)");
             return L("Not in the AMD engine yet (pick the edupode engine on Hardware & ID to try it)", "Ainda nao no motor AMD (escolhe o motor edupode em Hardware e ID para experimentar)");
         }

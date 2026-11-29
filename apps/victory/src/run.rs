@@ -222,6 +222,11 @@ pub fn run(
     drop(original);
     victory_hle::runtime::set_main_image(image.base());
     victory_hle::runtime::set_image_path(image.base(), exe);
+    // Mods (DLLs in the mods folder) start before the title, with its image known (F8 shows their lines).
+    let mods = victory_hle::mods::load(image.base(), image.info().size_of_image as usize);
+    if mods > 0 {
+        println!("mods           {mods} loaded");
+    }
     println!(
         "mapped at      {:#x} (preferred {:#x})",
         image.base(),

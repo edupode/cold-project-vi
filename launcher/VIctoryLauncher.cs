@@ -2146,11 +2146,10 @@ namespace VIctoryLauncher
             set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? ",f16876929fa64f9f" : ""));
 
             var m = Selected;
-            // Modest PC and Ultra Low at 720p, not 540p, on a card of 8 GB or more (from 0.3.50): they are there for
-            // the PC's memory, and 540p gave no frames back (RTX x60: 10.2 FPS on the 540p presets, 11.2 at 720p; Radeon
-            // players called the picture a "roasted potato", 29/11/2026). The few hundred MB more go to the card.
+            // (0.3.50 drew Modest PC and Ultra Low at 720p on 8 GB cards: Modest PC without frame generation fell from
+            // 11.7 to 8.1 FPS in the players' reports, the CPU's preparing from 38 to 58 ms a frame, as the engine copies
+            // twice the pixels between the title's memory and the card. Back to 540p in 0.3.51.)
             var scale = m.Scale;
-            if ((m.Modest || m.UltraLow) && scale == "0.5" && vramGb >= 7.5 && !integratedOnly) scale = "0.6666667";
             if (scale != null)
             {
                 set("VICTORY_RENDER_SCALE", scale);
@@ -2224,9 +2223,9 @@ namespace VIctoryLauncher
             if (smoothBox.Checked && OwnFrameGen)
             {
                 set("VICTORY_VI_FRAMEGEN", "1");
-                // A GTX's automatic one is 4X (F1's FRAME GENERATION still sets 2X-10X over it).
+                // A GTX's automatic one is 4X (F1's FRAME GENERATION still sets 2X-4X over it).
                 if (AutoViFg) { set("VICTORY_VI_FRAMEGEN_X", "4"); set("VICTORY_MENU_FRAMEGEN", "4"); set("VICTORY_MENU_FG_TYPE", "vi"); }
-                // The multiplier chosen on Play (VIctory 2X-10X); F1's FRAME GENERATION still changes it in game.
+                // The multiplier chosen on Play (VIctory 2X-4X); F1's FRAME GENERATION still changes it in game.
                 else if (FgChoice == "vi" && ViX > 2) { var x = ViX.ToString(); set("VICTORY_VI_FRAMEGEN_X", x); set("VICTORY_MENU_FRAMEGEN", x); set("VICTORY_MENU_FG_TYPE", "vi"); }
             }
             // Advanced Tweaks: the player's values over the preset they start from (Custom.cs).
@@ -2376,7 +2375,7 @@ namespace VIctoryLauncher
                            "F1 a demandé le DLSS, qui a besoin d'une carte RTX et des fichiers de NVIDIA : active une fois DLSS Frame Generation sur la page Jouer, pour qu'ils soient téléchargés."));
             }
             int x;
-            // VIctory's own frame generation (VICTORY_VI_FRAMEGEN, any card, 2X to 10X): F1's FRAME GEN TYPE "vi",
+            // VIctory's own frame generation (VICTORY_VI_FRAMEGEN, any card, 2X to 4X): F1's FRAME GEN TYPE "vi",
             // 7X and more (past DLSS's 6X), or frame generation asked for without DLSS. In place of DLSS's and FSR's.
             string fgType;
             menu.TryGetValue("VICTORY_MENU_FG_TYPE", out fgType);
@@ -2384,9 +2383,12 @@ namespace VIctoryLauncher
                 && (fgType == "vi" || x > 6 || !e.ContainsKey("VICTORY_DLSS")))
             {
                 foreach (var k in new[] { "VICTORY_FRAMEGEN", "VICTORY_FSR_FRAMEGEN", "VICTORY_FRAMEGEN_X" }) e.Remove(k);
-                e["VICTORY_VI_FRAMEGEN"] = "1"; e["VICTORY_VI_FRAMEGEN_X"] = x.ToString();
-                e["VICTORY_MENU_FRAMEGEN"] = x.ToString(); e["VICTORY_MENU_FG_TYPE"] = "vi";
-                said("VICTORY_VI_FRAMEGEN_X", x.ToString());
+                // At most 4X (from 0.3.51): each generated frame is the card's work, and at 5X-10X it took the card
+                // 40-2000 ms a frame and the game fell to 4-8 FPS (players' reports of 0.3.50, 29/11/2026).
+                var vx = Math.Min(x, 4).ToString();
+                e["VICTORY_VI_FRAMEGEN"] = "1"; e["VICTORY_VI_FRAMEGEN_X"] = vx;
+                e["VICTORY_MENU_FRAMEGEN"] = vx; e["VICTORY_MENU_FG_TYPE"] = "vi";
+                said("VICTORY_VI_FRAMEGEN_X", vx);
             }
             else if (menu.TryGetValue("VICTORY_MENU_FRAMEGEN", out v) && int.TryParse(v, out x) && (!e.TryGetValue("VICTORY_MENU_FRAMEGEN", out before) || before != v))
             {

@@ -15,7 +15,7 @@
 //! frame of delay, a copy of the frame and two short passes on the card. It does not make more
 //! of the title's own frames; motion looks smoother.
 //!
-//! `VICTORY_VI_FRAMEGEN_X=<n>` (2 to 10, 2 by default): n-1 frames between each two of the
+//! `VICTORY_VI_FRAMEGEN_X=<n>` (2 to 4 from 0.3.51, 2 by default; 5X-10X fell to 4-8 FPS of the game): n-1 frames between each two of the
 //! title's, at 1/n, 2/n... of the way, shown 1/n of its frame interval apart; the first at the
 //! title's present, the rest and then the real one by the pacer. Asked for by players after
 //! other launchers' 4x and 6x (29/11/2026); no public frame generation went past 6x but a paid
@@ -33,11 +33,11 @@ use windows::core::{PCSTR, s};
 
 use crate::host::{Host, HostList, transition};
 
-/// `VICTORY_VI_FRAMEGEN_X`: frames shown for each of the title's, 2 to 10.
+/// `VICTORY_VI_FRAMEGEN_X`: frames shown for each of the title's, 2 to 4.
 pub(crate) fn times() -> u32 {
     static TIMES: OnceLock<u32> = OnceLock::new();
     *TIMES.get_or_init(|| {
-        std::env::var("VICTORY_VI_FRAMEGEN_X").ok().and_then(|v| v.trim().trim_end_matches(['x', 'X']).parse::<u32>().ok()).unwrap_or(2).clamp(2, 10)
+        std::env::var("VICTORY_VI_FRAMEGEN_X").ok().and_then(|v| v.trim().trim_end_matches(['x', 'X']).parse::<u32>().ok()).unwrap_or(2).clamp(2, 4)
     })
 }
 

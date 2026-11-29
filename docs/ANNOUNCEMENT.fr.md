@@ -1,11 +1,11 @@
-## Julia's Launcher 0.3.50 est sortie 🛠️
+## Julia's Launcher 0.3.51 est sortie 🛠️
 
-**Moins de plantages, une image plus nette**
-🧯 **Plus de plantage au démarrage** pour ceux dont le client torrent (qui partage le dossier du jeu) ou l'antivirus tient un fichier du jeu ouvert. Windows refusait le fichier et le jeu s'arrêtait à chaque fois ; il est maintenant partagé.
-🧪 **Test du PC :** le lanceur teste ton processeur et ta mémoire une fois (3 secondes) et choisit tes réglages d'après lui. Le jeu attend le processeur, pas la carte : les processeurs plus lents reçoivent les réglages allégés du jeu (moins d'objets au loin).
-🔍 **PC modeste et Ultra bas en 720p** sur les cartes de 8 Go : dans vos rapports, le 540p ne donnait pas plus de FPS, seulement une image floue.
-🎚️ Toujours là depuis la 0.3.49 : VIctory 2X-10X dans la page Jouer, DLSS Frame Generation automatique sur RTX 20/30.
+**Les FPS de retour sur RTX 30/40**
+📉 **J'ai trouvé ce qui a baissé vos FPS en 0.3.50**, d'après vos rapports :
+• PC modeste et Ultra bas sont passés en 720p, ce qui coûtait 20 ms par image au processeur (11,7 → 8,1 FPS). Ils reviennent en **540p**.
+• La génération d'images VIctory en 5X-10X occupait tant la carte que le jeu lui-même tombait à **4-8 FPS**. Elle va maintenant jusqu'à **4X** ; un 6X-10X gardé joue en 4X. DLSS Frame Generation garde 2X-6X.
+🎮 **F8 : menu de triche (expérimental).** Tape une valeur que le jeu montre (argent, santé), cherche, affine, puis change-la ou fige-la. Vol, téléportation et triches en un clic arrivent.
 
 **Installation**
 🔄 En 0.3.29 ou plus récent elle s'installe toute seule dans les 5 minutes, jeu fermé ; plus ancien : télécharge-la une fois (ci-dessous).
-📥 Nouveau ou sur un ancien lanceur : télécharge **VI-Setup-0.3.50.exe** sur https://github.com/felicienradio/cold-project-vi/releases/latest et lance-le.
+📥 Nouveau ou sur un ancien lanceur : télécharge **VI-Setup-0.3.51.exe** sur https://github.com/felicienradio/cold-project-vi/releases/latest et lance-le.

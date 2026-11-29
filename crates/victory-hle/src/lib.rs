@@ -18,6 +18,8 @@ pub use victory_gpu::frame_phase;
 pub use victory_gpu::frames_begun;
 
 pub mod modules;
+/// The mod loader (`mods.rs`).
+pub mod mods;
 mod registry;
 pub mod runtime;
 

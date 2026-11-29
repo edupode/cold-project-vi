@@ -162,6 +162,9 @@ de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC pr
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
 
+**0.3.51 :** les FPS de retour sur RTX 30/40 et cartes de 8 Go (PC modeste et Ultra bas de nouveau en 540p, génération
+d'images VIctory jusqu'à 4X), menu de triche F8 (expérimental) et mods (docs/MODS.md).
+
 **0.3.50 :** plus de plantage au démarrage quand un torrent ou un antivirus tient un fichier du jeu ouvert, un test du PC de 3 secondes
 choisit des réglages allégés pour les processeurs plus lents, PC modeste et Ultra bas en 720p sur les cartes de 8 Go.
 

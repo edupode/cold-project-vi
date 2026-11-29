@@ -19,6 +19,11 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.51",
+            "  •  FPS back on RTX 30/40 and 8 GB cards: Modest PC and Ultra Low at 540p again (720p cost the CPU 20 ms a frame).",
+            "  •  VIctory frame generation up to 4X: at 5X-10X the game itself fell to 4-8 FPS. A saved 6X-10X plays as 4X.",
+            "  •  F8: cheats menu (experimental): search the game's memory for a value, then set or freeze it. Mods: docs/MODS.md.",
+            "",
             "IN 0.3.50",
             "  •  No more crash at the start when another program (a torrent client, an antivirus) holds a game file open.",
             "  •  A 3-second PC test picks the settings: lighter game settings for slower processors.",
@@ -239,6 +244,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.51",
+            "  •  FPS de volta nas RTX 30/40 e placas de 8 GB: PC modesto e Ultra baixo outra vez a 540p (720p custava 20 ms ao CPU).",
+            "  •  Geracao de frames VIctory ate 4X: de 5X a 10X o jogo caia para 4-8 FPS. Um 6X-10X guardado joga como 4X.",
+            "  •  F8: menu de cheats (experimental): procura um valor na memoria do jogo, altera-o ou congela-o. Mods: docs/MODS.md.",
+            "",
             "NA 0.3.50",
             "  •  Acabou o crash no arranque quando outro programa (torrent, antivirus) tem um ficheiro do jogo aberto.",
             "  •  Um teste do PC de 3 segundos escolhe as definicoes: definicoes do jogo mais leves para processadores mais lentos.",
@@ -459,6 +469,11 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.51",
+            "  •  Les FPS de retour sur RTX 30/40 et cartes de 8 Go : PC modeste et Ultra bas de nouveau en 540p.",
+            "  •  Génération d'images VIctory jusqu'à 4X : de 5X à 10X le jeu tombait à 4-8 FPS. Un 6X-10X gardé joue en 4X.",
+            "  •  F8 : menu de triche (expérimental) : cherche une valeur dans la mémoire du jeu, la change ou la fige.",
+            "",
             "DANS LA 0.3.50",
             "  •  Plus de plantage au démarrage quand un autre programme (torrent, antivirus) tient un fichier du jeu ouvert.",
             "  •  Un test du PC de 3 secondes choisit les réglages : réglages du jeu allégés pour les processeurs plus lents.",

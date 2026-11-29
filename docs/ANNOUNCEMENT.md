@@ -1,9 +1,9 @@
 ## Julia's Launcher {tag} is out 🛠️
-**Fewer crashes, a sharper picture**
-🧯 **No more crash at the start** for players whose torrent client (seeding the game folder) or antivirus holds a game file open. Windows refused the file and the game stopped every time; it now shares it.
-🧪 **PC test:** the launcher tests your processor and memory once (3 seconds) and picks your settings from it. The game waits on the processor, not the card, so slower CPUs get the game's lighter settings (fewer far objects).
-🔍 **Modest PC and Ultra Low at 720p** on 8 GB cards: 540p gave no extra FPS in your reports, only a blurry picture (Radeon players: "roasted potato").
-🎚️ Still here from 0.3.49: VIctory 2X-10X on the Play page, DLSS Frame Generation automatic on RTX 20/30.
+**FPS back on RTX 30/40**
+📉 **Found what lowered your FPS in 0.3.50**, from your reports:
+• Modest PC and Ultra Low went to 720p, and that cost the processor 20 ms a frame (11.7 → 8.1 FPS). They're back at **540p**.
+• VIctory frame generation at 5X-10X kept the card so busy that the game itself fell to **4-8 FPS**. It now goes up to **4X**; a saved 6X-10X plays as 4X. DLSS Frame Generation keeps 2X-6X.
+🎮 **F8: cheats menu (experimental).** Type a value the game shows (money, health), search, narrow it down, then set or freeze it. Fly, teleport and one-click cheats are coming.
 
 **Install**
 🔄 On 0.3.29 or newer it installs itself within 5 minutes while the game is closed; older: download it once (below).

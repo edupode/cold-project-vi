@@ -183,6 +183,9 @@ fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card,
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
 
+**0.3.51:** FPS back on RTX 30/40 and 8 GB cards (Modest PC and Ultra Low at 540p again, VIctory frame generation up to 4X),
+F8 cheats menu (experimental) and mods (docs/MODS.md).
+
 **0.3.50:** no more start crash when a torrent client or antivirus holds a game file open, a 3-second PC test picks lighter
 settings for slower processors, Modest PC and Ultra Low at 720p on 8 GB cards.
 
