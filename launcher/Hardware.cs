@@ -131,7 +131,7 @@ namespace VIctoryLauncher
             return true;
         }
 
-        // "GpuPreference=2;" (high performance) for every victory.exe the launcher may start.
+        // "GpuPreference=2;" (high performance) for every runtime executable the launcher may start.
         bool SetGpuPreference()
         {
             try
@@ -219,7 +219,12 @@ namespace VIctoryLauncher
         bool DlssFgHere { get { return FgChoice == "dlss" && anyRtx && !UseAmdEngine; } }
         // FSR 3 only with DLSS upscaling (an RTX): without it the game's own FidelityFX check stopped the game
         // (VIctory-NVIDIA #331, #459; their c1cbdc9 makes it ready only with DLSS on).
-        bool FsrFgHere { get { return FgChoice == "fsr" && anyRtx && !UseAmdEngine && !integratedOnly; } }
+        // FSR frame generation needs an upscaling that is not the title's own. DLSS is one; AMD's own
+        // upscaler is the other now (VICTORY_FSR, this engine only), so a dedicated Radeon has it too.
+        // AMD's frame generation needs an upscaling of ours: DLSS on an RTX, or AMD's own upscaler on a Radeon
+        // (which picking this turns on, see PickFg). Were it offered only with the picker already on, a Radeon's
+        // owner would look for it and not find it.
+        bool FsrFgHere { get { return FgChoice == "fsr" && !UseAmdEngine && !integratedOnly && (anyRtx || hasRadeon || FsrMode != "off"); } }
 
         // The frame generation the player picked (launcher.ini fg_engine): auto (the best this card has), smooth
         // (NVIDIA Smooth Motion, RTX 40/50), nvsmooth30 (RTX 30, experimental) or vi (VIctory's own, any card,
@@ -229,6 +234,84 @@ namespace VIctoryLauncher
 
         ComboBox fgBox;
         readonly List<string> fgKeys = new List<string>();
+
+        // ---------------------------------------------------------------- upscaling, AMD's own
+        // Which upscaler does the title's own (VICTORY_FSR): AMD's FSR, at the render scale of the
+        // mode picked, in place of the title's own FidelityFX. Off unless asked for: nothing changes
+        // for a PC that does not want it.
+        string FsrMode
+        {
+            get
+            {
+                var v = ReadSetting("fsr_mode");
+                return v == "nativeaa" || v == "quality" || v == "balanced" || v == "performance" || v == "ultraperformance" ? v : "off";
+            }
+        }
+
+        ComboBox fsrBox;
+        readonly List<string> fsrKeys = new List<string>();
+
+        void FillFsrBox()
+        {
+            if (fsrBox == null) return;
+            fsrKeys.Clear(); fsrBox.Items.Clear();
+            Action<string, string> add = (key, text) => { fsrKeys.Add(key); fsrBox.Items.Add(text); };
+            add("off", L("The title's own upscaler (as today)", "O upscaler do proprio jogo (como hoje)", "L'upscaler du jeu (comme aujourd'hui)"));
+            // AMD's upscaler is AMD's: on a machine without a Radeon the picker offers nothing it cannot do.
+            if (!hasRadeon)
+            {
+                add("off", L("AMD FSR needs an AMD Radeon (this PC has none)", "O FSR da AMD precisa de uma Radeon (este PC nao tem)", "Le FSR d'AMD demande une Radeon (ce PC n'en a pas)"));
+                fsrKeys.RemoveAt(fsrKeys.Count - 1);
+                fsrKeys.Add("none");
+                fsrBox.Enabled = false;
+                fsrBox.SelectedIndex = 0;
+                return;
+            }
+            fsrBox.Enabled = true;
+            add("nativeaa", L("AMD FSR, native AA (same size, sharpened)", "AMD FSR, AA nativo (mesmo tamanho, mais nitido)", "AMD FSR, AA natif (meme taille, plus net)"));
+            add("quality", L("AMD FSR, quality (2/3 of the screen)", "AMD FSR, qualidade (2/3 do ecra)", "AMD FSR, qualite (2/3 de l'ecran)"));
+            add("balanced", L("AMD FSR, balanced (58 %)", "AMD FSR, equilibrado (58 %)", "AMD FSR, equilibre (58 %)"));
+            add("performance", L("AMD FSR, performance (1/2)", "AMD FSR, desempenho (1/2)", "AMD FSR, performance (1/2)"));
+            add("ultraperformance", L("AMD FSR, ultra performance (1/3)", "AMD FSR, ultra desempenho (1/3)", "AMD FSR, ultra performance (1/3)"));
+            var i = fsrKeys.IndexOf(FsrMode);
+            fsrBox.SelectedIndex = i < 0 ? 0 : i;
+        }
+
+        void PickFsr()
+        {
+            if (fsrBox == null || fsrBox.SelectedIndex < 0 || fsrBox.SelectedIndex >= fsrKeys.Count) return;
+            var key = fsrKeys[fsrBox.SelectedIndex];
+            if (key == FsrMode) return;
+            ManualChoice();
+            WriteSetting("fsr_mode", key);
+            Log(L("Upscaling: ", "Upscaling: ", "Upscaling : ") + fsrBox.SelectedItem);
+            if (key != "off" && !HasFsrUpscaler)
+                Log(L("AMD's FSR files are not in " + FidelityFxDir + ": run scripts\\get-amd-fsr.ps1, or the title's own upscaler runs.",
+                      "Os ficheiros do FSR da AMD nao estao em " + FidelityFxDir + ": corre scripts\\get-amd-fsr.ps1, ou corre o upscaler do proprio jogo.",
+                      "Les fichiers FSR d'AMD ne sont pas dans " + FidelityFxDir + " : lance scripts\\get-amd-fsr.ps1, ou l'upscaler du jeu s'en charge."));
+            UpdateBanner(); Refresh2();
+        }
+
+        /// AMD's upscaler in the folder (`VICTORY_FSR`): the upscaling effect and the loader.
+        static bool HasFsrUpscaler
+        {
+            get { return File.Exists(Path.Combine(FidelityFxDir, "amd_fidelityfx_loader_dx12.dll")) && File.Exists(Path.Combine(FidelityFxDir, "amd_fidelityfx_upscaler_dx12.dll")); }
+        }
+
+        // What `victory play` sets for AMD's upscaler (docs/FSR.md): the mode's render scale, and the
+        // folder AMD's files are in. No render scale of the preset's own: the app patches the title's
+        // renderer to the mode's, as it does for DLSS.
+        void FsrUpscaling(Dictionary<string, string> e)
+        {
+            if (FsrMode == "off" || UseAmdEngine || integratedOnly) return;
+            // (The files are fetched at PLAY, before the game starts: this runs before that, so it does not
+            // wait to see them. Without them the app says so and the title's own upscaler runs.)
+            e.Remove("VICTORY_RENDER_SCALE");
+            e.Remove("VICTORY_OWN_UPSCALER");
+            e["VICTORY_FSR"] = "1";
+            e["VICTORY_FSR_MODE"] = FsrMode;
+            e["VICTORY_FIDELITYFX_DIR"] = FidelityFxDir;
+        }
 
         // The choices this card has, once the card is known (DetectSystem).
         void FillFgBox()
@@ -241,8 +324,9 @@ namespace VIctoryLauncher
             if (!UseAmdEngine && anyRtx)
                 add("dlss", olderRtx ? L("DLSS Frame Generation (RTX 20/30, with MFG Unlocker)", "DLSS Frame Generation (RTX 20/30, com o MFG Unlocker)", "DLSS Frame Generation (RTX 20/30, avec MFG Unlocker)")
                                      : L("DLSS Frame Generation (RTX 40/50, experimental)", "DLSS Frame Generation (RTX 40/50, experimental)", "DLSS Frame Generation (RTX 40/50, expérimental)"));
-            if (!UseAmdEngine && !integratedOnly && anyRtx)
-                add("fsr", L("AMD FSR 3 (with DLSS upscaling, experimental)", "AMD FSR 3 (com o upscaling DLSS, experimental)", "AMD FSR 3 (avec l'upscaling DLSS, expérimental)"));
+            if (!UseAmdEngine && !integratedOnly && (anyRtx || hasRadeon || FsrMode != "off"))
+                add("fsr", anyRtx ? L("AMD frame generation (with AMD's upscaler, experimental)", "Geracao de frames AMD (com o upscaler AMD, experimental)", "Generation d'images AMD (avec l'upscaler AMD, experimental)")
+                                 : L("AMD frame generation 2X (experimental)", "Geracao de frames AMD 2X (experimental)", "Generation d'images AMD 2X (experimental)"));
             if (rtx30 && File.Exists(NvSmoothDll)) add("nvsmooth30", L("NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, expérimental)"));
             if (hasRadeon && !hasNvidia) add("afmf", L("AMD Fluid Motion Frames (Radeon RX 6000+, the driver's)", "AMD Fluid Motion Frames (Radeon RX 6000+, do driver)", "AMD Fluid Motion Frames (Radeon RX 6000+, du pilote)"));
             if (!UseAmdEngine && !integratedOnly) add("vi", L("VIctory 2X (any card, experimental)", "VIctory 2X (qualquer placa, experimental)", "VIctory 2X (toute carte, expérimental)"));
@@ -258,6 +342,14 @@ namespace VIctoryLauncher
             if (!AcceptVendorFrameGen(key)) { var back = fgKeys.IndexOf(FgChoice); fgBox.SelectedIndex = back < 0 ? 0 : back; return; }
             ManualChoice();
             WriteSetting("fg_engine", key);
+            // FSR frame generation reads an upscaling of ours: on a Radeon that is AMD's own upscaler, so picking
+            // it turns the upscaler on rather than asking the person to find the picker first.
+            if (key == "fsr" && hasRadeon && FsrMode == "off")
+            {
+                WriteSetting("fsr_mode", "quality");
+                FillFsrBox();
+                Log(L("Upscaling: AMD FSR, quality (set by the frame generation choice)", "Upscaling: AMD FSR, qualidade (posto pela escolha da geracao de frames)", "Upscaling : AMD FSR, qualite (choisi par la generation d'images)"));
+            }
             rtxFrameGen = canSmooth && (key == "auto" || key == "smooth");
             UpdateFgCard();
             UpdateBanner(); Refresh2();
@@ -297,7 +389,9 @@ namespace VIctoryLauncher
             if (NvSmoothHere) return L("NVSmooth30 for RTX 30 (experimental)", "NVSmooth30 para RTX 30 (experimental)");
             if (DlssFgHere) return olderRtx ? L("DLSS Frame Generation through MFG Unlocker (RTX 20/30, experimental)", "DLSS Frame Generation pelo MFG Unlocker (RTX 20/30, experimental)", "DLSS Frame Generation par MFG Unlocker (RTX 20/30, expérimental)")
                                             : L("DLSS Frame Generation 2X, with DLSS upscaling", "DLSS Frame Generation 2X, com o upscaling DLSS", "DLSS Frame Generation 2X, avec l'upscaling DLSS");
-            if (FsrFgHere) return L("AMD FSR 3 frame generation 2X", "Geracao de frames AMD FSR 3 2X", "Génération d'images AMD FSR 3 2X");
+            // (Which model runs is AMD's API's to say and the log's to print: ffxQuery answers 4.0.2 here,
+            // the ML frame generation of FidelityFX SDK 2.4 on RDNA 4, not the 3.x one the fork's name suggests.)
+            if (FsrFgHere) return L("AMD frame generation 2X (FidelityFX SDK 2.4: ML on RDNA 4)", "Geracao de frames AMD 2X (FidelityFX SDK 2.4: ML nas RDNA 4)", "Génération d'images AMD 2X (FidelityFX SDK 2.4 : ML sur RDNA 4)");
             if (AfmfHere) return L("AMD Fluid Motion Frames: the Radeon driver's, about twice the FPS shown (on for every game while on)", "AMD Fluid Motion Frames: do driver Radeon, cerca do dobro dos FPS mostrados (ligado para todos os jogos enquanto ligado)", "AMD Fluid Motion Frames : celle du pilote Radeon, environ deux fois les FPS affichés (pour tous les jeux tant qu'activé)");
             if (OwnFrameGen) return L("VI frame generation: any card, a frame between each two (experimental)", "Geracao de frames VI: qualquer placa, um frame entre cada dois (experimental)");
             return L("Not in the AMD engine yet (pick the edupode engine on Hardware & ID to try it)", "Ainda nao no motor AMD (escolhe o motor edupode em Hardware e ID para experimentar)");
@@ -308,7 +402,7 @@ namespace VIctoryLauncher
             if (rtxFrameGen) return "Smooth Motion " + (smoothState == "on" ? L("On", "ligado") : L("ready", "pronto"));
             if (NvSmoothHere) return "NVSmooth30 " + (smoothBox.Checked ? L("On", "ligado") : L("off", "desligado"));
             if (DlssFgHere) return "DLSS FG " + (smoothBox.Checked ? L("On", "ligada") : L("off", "desligada"));
-            if (FsrFgHere) return "FSR 3 " + (smoothBox.Checked ? L("On", "ligada") : L("off", "desligada"));
+            if (FsrFgHere) return "AMD FG " + (smoothBox.Checked ? L("On", "ligada") : L("off", "desligada"));
             if (AfmfHere) return "AFMF " + (smoothBox.Checked ? L("On", "ligado") : L("off", "desligado"));
             if (OwnFrameGen) return L("VI frame gen ", "Geracao VI ") + (smoothBox.Checked ? L("On", "ligada") : L("off", "desligada"));
             return L("Frame gen n/a", "Geracao de frames n/d");
@@ -320,17 +414,33 @@ namespace VIctoryLauncher
         {
             // Another frame generation picked: the driver's Smooth Motion goes off, or the frames would be doubled twice.
             if (canSmooth && !rtxFrameGen && smoothState == "on") ApplySmooth(false, false);
-            // AMD Fluid Motion Frames: on with the box; off again only if the launcher turned it on (it is every game's).
+            // AMD Fluid Motion Frames: on with the box. Two frame generations must never run at once
+            // (the driver's AFMF for every game, AMD's SDK effect or ours in the engine for this one),
+            // so when this start uses another one the driver's goes off even if AMD Software turned it
+            // on -- and the log says which one runs and why (2026-11-29).
             if (hasRadeon && !hasNvidia)
             {
                 bool want = smoothBox.Checked && AfmfHere;
-                if (want || ReadSetting("afmf_by_launcher") == "1")
+                bool quiet = smoothBox.Checked && !AfmfHere;
+                if (want || quiet || ReadSetting("afmf_by_launcher") == "1")
                     // Beside the start (a child process that can take a second): the driver applies it to the game's frames.
                     new Thread(() => {
-                        var now = AmdFluidMotion.Ask(want ? "on" : "off");
-                        if (want && now == "on") WriteSetting("afmf_by_launcher", "1");
-                        if (!want && now == "off") WriteSetting("afmf_by_launcher", "0");
-                        try { BeginInvoke(new Action(() => Log("AMD Fluid Motion Frames: " + now))); } catch (Exception) { }
+                        var said = AmdFluidMotion.View(quiet);
+                        bool on = said.Contains("afmf=on");
+                        if (want && on) WriteSetting("afmf_by_launcher", "1");
+                        if (!want && !quiet && said.Contains("afmf=off")) WriteSetting("afmf_by_launcher", "0");
+                        var why = want
+                            ? L("the Radeon driver's, this start (it applies to every game while on)",
+                                "a do driver Radeon, neste arranque (aplica-se a todos os jogos enquanto ligada)",
+                                "celle du pilote Radeon, pour ce démarrage (valable pour tous les jeux tant qu'activée)")
+                            : quiet
+                                ? L("not the driver's AFMF: this start uses another frame generation, so AFMF is off so as not to make the frames twice",
+                                    "nao a AFMF do driver: este arranque usa outra geracao de frames, por isso a AFMF fica desligada para nao duplicar frames",
+                                    "pas l'AFMF du pilote : ce démarrage utilise une autre génération d'images, donc AFMF est désactivé pour ne pas doubler les images")
+                                : L("off (the launcher had turned it on for another setting)",
+                                    "desligada (o launcher tinha-a ligado para outra escolha)",
+                                    "désactivée (le launcher l'avait activée pour un autre réglage)");
+                        try { BeginInvoke(new Action(() => Log(L("Frame generation", "Geracao de frames", "Génération d'images") + ": " + why + " — " + said))); } catch (Exception) { }
                     }) { IsBackground = true }.Start();
             }
             if (rtxFrameGen)
@@ -413,21 +523,21 @@ namespace VIctoryLauncher
             }
             else
             {
-                lines.Add(L("AMD FSR 3 frame generation (from the VIctory-NVIDIA fork): a frame made between each two of the game's (2X).",
-                            "Geracao de frames AMD FSR 3 (do fork VIctory-NVIDIA): um frame criado entre cada dois do jogo (2X).",
-                            "Génération d'images AMD FSR 3 (du fork VIctory-NVIDIA) : une image créée entre chaque deux du jeu (2X)."));
-                lines.Add(L("DLSS does the upscaling FSR 3 reads (an RTX is needed: without DLSS the game stops).", "O DLSS faz o upscaling que o FSR 3 le (e preciso uma RTX: sem DLSS o jogo para).", "DLSS fait l'upscaling que FSR 3 lit (une RTX est nécessaire : sans DLSS le jeu s'arrête)."));
+                lines.Add(L("AMD frame generation, FidelityFX SDK 2.4's: a frame made between each two of the game's (2X). AMD's own API reports which model it runs; on an RDNA 4 card such as this one it is the ML one (4.0.2), not the 3.x generation.",
+                            "Geracao de frames AMD, do FidelityFX SDK 2.4: um frame criado entre cada dois do jogo (2X). A API da AMD diz que modelo corre; numa placa RDNA 4 como esta e o de ML (4.0.2), nao o da geracao 3.x.",
+                            "Génération d'images AMD, celle du FidelityFX SDK 2.4 : une image créée entre chaque deux du jeu (2X). C'est l'API d'AMD qui dit quel modèle tourne ; sur une carte RDNA 4 comme celle-ci, c'est celui par ML (4.0.2), pas la génération 3.x."));
+                lines.Add(L("DLSS does the upscaling it reads (an RTX is needed: without DLSS the game stops).", "O DLSS faz o upscaling que ela le (e preciso uma RTX: sem DLSS o jogo para).", "DLSS fait l'upscaling qu'elle lit (une RTX est nécessaire : sans DLSS le jeu s'arrête)."));
             }
             lines.Add("");
             lines.Add(L("At PLAY, what is missing is downloaded once into " + VictoryHome + ":", "No JOGAR, o que faltar e descarregado uma vez para " + VictoryHome + ":", "Au JOUER, ce qui manque est téléchargé une fois dans " + VictoryHome + " :"));
             if (anyRtx) lines.Add(L("   •  NVIDIA's DLSS files, NVIDIA's own licence, github.com/NVIDIA-RTX/Streamline (about 70 MB)", "   •  os ficheiros DLSS da NVIDIA, licenca da NVIDIA, github.com/NVIDIA-RTX/Streamline (cerca de 70 MB)", "   •  les fichiers DLSS de NVIDIA, licence de NVIDIA, github.com/NVIDIA-RTX/Streamline (environ 70 Mo)"));
-            if (key == "fsr") lines.Add(L("   •  AMD's FSR 3 files, AMD's own licence, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (about 30 MB)", "   •  os ficheiros FSR 3 da AMD, licenca da AMD, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (cerca de 30 MB)", "   •  les fichiers FSR 3 d'AMD, licence d'AMD, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (environ 30 Mo)"));
+            if (key == "fsr") lines.Add(L("   •  AMD's FidelityFX SDK 2.4 files and upscaler, AMD's own licence, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (about 88 MB)", "   •  os ficheiros e o upscaler do FidelityFX SDK 2.4 da AMD, licenca da AMD, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (cerca de 88 MB)", "   •  les fichiers et l'upscaler du FidelityFX SDK 2.4 d'AMD, licence d'AMD, github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (environ 88 Mo)"));
             if (mfg) lines.Add(L("   •  MFG Unlocker, from its author's GitHub release", "   •  o MFG Unlocker, da release do autor no GitHub", "   •  MFG Unlocker, depuis la release GitHub de son auteur"));
             lines.Add("");
             lines.Add(L("Experimental here. It replaces the preset's own upscaler (its world resolution becomes the DLSS mode nearest to it). DLSS and frame generation changed in the game's F1 menu are kept: they apply at the next PLAY.",
                         "Experimental aqui. Substitui o upscaler do preset (a resolucao do mundo passa ao modo DLSS mais proximo). O DLSS e a geracao de frames mudados no menu F1 do jogo ficam guardados: aplicam-se no proximo JOGAR.",
                         "Expérimental ici. Remplace l'upscaler du preset (sa résolution du monde devient le mode DLSS le plus proche). Le DLSS et la génération d'images changés dans le menu F1 du jeu sont gardés : ils s'appliquent au prochain JOUER."));
-            var answer = Notice(key == "dlss" ? "DLSS Frame Generation" : "AMD FSR 3", string.Join("\r\n", lines.ToArray()),
+            var answer = Notice(key == "dlss" ? "DLSS Frame Generation" : "AMD frame generation (FidelityFX SDK 2.4)", string.Join("\r\n", lines.ToArray()),
                 mfg ? L("Use it, with MFG Unlocker", "Usar, com o MFG Unlocker", "L'utiliser, avec MFG Unlocker") : L("Use it", "Usar", "L'utiliser"),
                 L("Cancel", "Cancelar", "Annuler"));
             if (answer != 1) return false;
@@ -468,7 +578,14 @@ namespace VIctoryLauncher
             e["VICTORY_DLSS_MODE"] = mode;
             if (dlss) { e["VICTORY_DLSS"] = "1"; e["VICTORY_STREAMLINE_DIR"] = StreamlineDir; }
             if (DlssFgHere) e["VICTORY_FRAMEGEN"] = "1";
-            else { e["VICTORY_FSR_FRAMEGEN"] = "1"; e["VICTORY_FIDELITYFX_DIR"] = FidelityFxDir; }
+            else
+            {
+                e["VICTORY_FSR_FRAMEGEN"] = "1";
+                e["VICTORY_FIDELITYFX_DIR"] = FidelityFxDir;
+                // Without DLSS, AMD's upscaler is what frame generation reads from (the title's own
+                // stops the game without one).
+                if (!dlss) { e["VICTORY_FSR"] = "1"; e["VICTORY_FSR_MODE"] = mode; }
+            }
             e["VICTORY_FRAMEGEN_X"] = "2";
             // Frame generation takes 1.5 to 2 GB of the card's memory, which the layer otherwise fills with textures.
             e["VICTORY_TEXTURE_ROOM_PERCENT"] = "80";
@@ -484,12 +601,14 @@ namespace VIctoryLauncher
         // fetched by victory.exe (get-dlss, get-fsr, get-mfg). One that does not arrive leaves the game without it.
         void FetchFrameGenFiles(string log, bool on)
         {
-            if (!on || (!DlssFgHere && !FsrFgHere)) return;
+            if (!on || (!DlssFgHere && !FsrFgHere && FsrMode == "off")) return;
             if (FsrBlocked)
             {
-                Log(L("FSR 3 needs the 1080p screen size without an RTX: this game runs without frame generation.", "O FSR 3 precisa do ecra a 1080p sem uma RTX: este jogo corre sem geracao de frames.", "FSR 3 a besoin de l'écran en 1080p sans RTX : ce jeu tourne sans génération d'images."));
+                Log(L("AMD frame generation needs the 1080p screen size here: this game runs without frame generation.", "A geracao de frames da AMD precisa aqui do ecra a 1080p: este jogo corre sem geracao de frames.", "La génération d'images AMD demande ici l'écran en 1080p : ce jeu tourne sans génération d'images."));
                 return;
             }
+            // (`VICTORY_FSR` needs the upscaler too; frame generation needs its own two files.)
+            bool fsrUp = FsrMode != "off";
             Func<string, string, Func<bool>, bool> get = (command, what, have) => {
                 if (have()) return true;
                 if (ClosingNow()) return false;
@@ -501,7 +620,9 @@ namespace VIctoryLauncher
                 return ok;
             };
             if (VendorUpscaling && !get("get-dlss", L("NVIDIA's DLSS files", "os ficheiros DLSS da NVIDIA", "les fichiers DLSS de NVIDIA"), () => HasStreamline)) return;
-            if (FsrFgHere) get("get-fsr", L("AMD's FSR 3 files", "os ficheiros FSR 3 da AMD", "les fichiers FSR 3 d'AMD"), () => HasFsr);
+            if (FsrFgHere || fsrUp)
+                get("get-fsr", L("AMD's FSR files", "os ficheiros FSR da AMD", "les fichiers FSR d'AMD"),
+                    () => HasFsr && (!fsrUp || HasFsrUpscaler));
             if (DlssFgHere && olderRtx) get("get-mfg", "MFG Unlocker", () => File.Exists(MfgDll));
         }
 

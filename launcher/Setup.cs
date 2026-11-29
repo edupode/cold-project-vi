@@ -10,6 +10,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -517,7 +518,9 @@ namespace VIctoryLauncher
                 Title = L("Build VIctory", "Compilar o VIctory"),
                 Why = L("Compiles the emulator from this folder (several minutes, once; again after an update).", "Compila o emulador a partir desta pasta (alguns minutos, uma vez; de novo depois de atualizar)."),
                 FixText = L("Build", "Compilar"),
-                Check = () => UseAmdEngine ? (OwnVictoryExe != null ? 1 : -1) : VictoryExe != null ? 1 : 0,
+                // (An engine older than its source counts as not built: a launcher that played it ran
+                // yesterday's code after a pull — see OutdatedEngine.)
+                Check = () => UseAmdEngine ? (OwnVictoryExe != null ? 1 : -1) : VictoryExe == null ? 0 : EngineOutdated ? 0 : 1,
                 Fix = BuildBlocking,
             });
             steps.Add(new Step {
@@ -591,6 +594,21 @@ namespace VIctoryLauncher
                 Check = () => { if (!hasRadeon) return -1; afmfState = AmdFluidMotion.Ask("status"); return afmfState == "on" ? 1 : afmfState == "off" ? 0 : afmfState == "unsupported" ? -1 : ThrowCheck(afmfState); },
                 Applies = () => hasRadeon,
                 Fix = () => { afmfState = AmdFluidMotion.Ask("on"); Log("AMD Fluid Motion Frames: " + afmfState); return afmfState == "on"; },
+                Auto = false,
+            });
+            steps.Add(new Step {
+                Title = L("AMD FSR files (upscaling and frame generation)", "Ficheiros FSR da AMD (upscaling e geracao de frames)", "Fichiers FSR d'AMD (upscaling et génération d'images)"),
+                Why = L("AMD's own upscaler (FSR Upscaling 4) and AMD's frame generation, from AMD's GitHub: about 88 MB (39 KB + 58 MB + 30 MB), AMD's licence beside them. A Radeon only; nothing is downloaded without this step or PLAY.",
+                        "O upscaler da AMD (FSR Upscaling 4) e a geracao de frames da AMD, do GitHub da AMD: cerca de 88 MB (39 KB + 58 MB + 30 MB), com a licenca da AMD ao lado. So numa Radeon; nada e descarregado sem este passo ou o JOGAR.",
+                        "L'upscaler d'AMD (FSR Upscaling 4) et sa génération d'images, depuis le GitHub d'AMD : environ 88 Mo (39 Ko + 58 Mo + 30 Mo), avec la licence d'AMD à côté. Radeon uniquement ; rien n'est téléchargé sans cette étape ou JOUER."),
+                FixText = L("Download them", "Descarregar", "Télécharger"),
+                Check = () => {
+                    if (!hasRadeon) return -1;
+                    var missing = FsrMissing();
+                    return missing.Count == 0 ? 1 : 0;
+                },
+                Applies = () => hasRadeon,
+                Fix = () => { var ok = FetchFsr(); BeginInvoke(new Action(Refresh2)); return ok; },
                 Auto = false,
             });
             steps.Add(new Step {
@@ -768,6 +786,80 @@ namespace VIctoryLauncher
             return RunWait("winget", args, false) == 0;
         }
 
+        // ---------------------------------------------------------------- AMD's FSR files (Setup step)
+        // AMD's three DLLs, fetched from AMD's own GitHub by scripts\get-amd-fsr.ps1 (or the engine's
+        // `get-fsr`), each checked against the SHA-256 of the copies this fork was tested with, into
+        // FidelityFxDir. AMD's licence, saved beside them. 39 KB + 58 MB + 30 MB: about 88 MB, shown
+        // before anything is downloaded.
+        static readonly string[] FsrFiles = new[] {
+            "amd_fidelityfx_loader_dx12.dll",          // 39 KB
+            "amd_fidelityfx_upscaler_dx12.dll",        // 58 MB: FSR Upscaling 4's ML model and the analytical one
+            "amd_fidelityfx_framegeneration_dx12.dll", // 30 MB: AMD's frame generation
+        };
+        static readonly Dictionary<string, string> FsrHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+            { "amd_fidelityfx_loader_dx12.dll", "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB" },
+            { "amd_fidelityfx_framegeneration_dx12.dll", "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6" },
+            { "amd_fidelityfx_upscaler_dx12.dll", "AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE" },
+        };
+
+        /// Which of AMD's files are missing (or do not match their hash) in the folder.
+        static List<string> FsrMissing()
+        {
+            var missing = new List<string>();
+            foreach (var name in FsrFiles)
+            {
+                var path = Path.Combine(FidelityFxDir, name);
+                if (!File.Exists(path)) { missing.Add(name); continue; }
+                try
+                {
+                    using (var sha = SHA256.Create())
+                    using (var f = File.OpenRead(path))
+                    {
+                        var hash = string.Concat(sha.ComputeHash(f).Select(b => b.ToString("X2")));
+                        if (!string.Equals(hash, FsrHashes[name], StringComparison.OrdinalIgnoreCase)) missing.Add(name + " (hash)");
+                    }
+                }
+                catch (Exception) { missing.Add(name + " (unreadable)"); }
+            }
+            return missing;
+        }
+
+        /// Fetches AMD's files with the script (curl or Invoke-WebRequest inside it), verifies every
+        /// hash again here, and says what happened. True only with all three present and verified.
+        bool FetchFsr()
+        {
+            var script = SourceDir == null ? null : Path.Combine(SourceDir, "scripts", "get-amd-fsr.ps1");
+            if (script == null || !File.Exists(script))
+            {
+                Log(L("scripts\\get-amd-fsr.ps1 is not beside the launcher: no source for AMD's files.",
+                      "scripts\\get-amd-fsr.ps1 nao esta ao lado do launcher: sem origem para os ficheiros da AMD.",
+                      "scripts\\get-amd-fsr.ps1 n'est pas à côté du launcher : pas de source pour les fichiers d'AMD."));
+                return false;
+            }
+            Log(L("Downloading AMD's FSR files (about 88 MB) into " + FidelityFxDir, "A descarregar os ficheiros FSR da AMD (cerca de 88 MB) para " + FidelityFxDir,
+                  "Téléchargement des fichiers FSR d'AMD (environ 88 Mo) dans " + FidelityFxDir));
+            var code = RunWait("powershell", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -To \"" + FidelityFxDir + "\"", true);
+            var missing = FsrMissing();
+            if (missing.Count == 0)
+            {
+                Log(L("AMD's FSR files are in place and match their SHA-256 (about 88 MB, AMD's licence beside them: amd-fidelityfx-license.md).",
+                      "Os ficheiros FSR da AMD estao no lugar e batem com o SHA-256 (cerca de 88 MB, licenca da AMD ao lado: amd-fidelityfx-license.md).",
+                      "Les fichiers FSR d'AMD sont en place et correspondent à leur SHA-256 (environ 88 Mo, licence d'AMD à côté : amd-fidelityfx-license.md)."));
+                return true;
+            }
+            // Three different failures, three different words: nothing downloaded, a hash that does
+            // not match, or a partial folder.
+            var anyPresent = FsrFiles.Any(n => File.Exists(Path.Combine(FidelityFxDir, n)));
+            Log(anyPresent
+                ? L("AMD's FSR files: downloaded, but these are missing or do not match: " + string.Join(", ", missing) + ". Press the step again (a dropped connection leaves a part).",
+                    "Ficheiros FSR da AMD: descarregados, mas faltam estes ou nao batem: " + string.Join(", ", missing) + ". Carrega outra vez no passo (uma ligacao caida deixa uma parte).",
+                    "Fichiers FSR d'AMD : téléchargés, mais ceux-ci manquent ou ne correspondent pas : " + string.Join(", ", missing) + ". Relance l'étape (une connexion coupée laisse une partie).")
+                : L("AMD's FSR files: nothing arrived (exit " + code + "). Check the connection, or run scripts\\get-amd-fsr.ps1 yourself; github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.",
+                    "Ficheiros FSR da AMD: nao chegou nada (codigo " + code + "). Verifica a ligacao, ou corre scripts\\get-amd-fsr.ps1; github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.",
+                    "Fichiers FSR d'AMD : rien n'est arrivé (code " + code + "). Vérifie la connexion, ou lance scripts\\get-amd-fsr.ps1 ; github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK."));
+            return false;
+        }
+
         static bool HasCppTools()
         {
             var vswhere = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft Visual Studio", "Installer", "vswhere.exe");
@@ -777,12 +869,92 @@ namespace VIctoryLauncher
         }
 
         // A ready-made emulator is here (a release, or the installer): nothing has to be compiled.
+        // A ready-made emulator is here (a release, or the installer): nothing has to be compiled.
         // Rust and the C++ tools are asked for only while an engine still has to be compiled: the engine in use is
         // there already (a release's victory.exe, a build from source, or Belobug's AMD engine built once). Players
         // with both installed were asked again after an update (27/11/2026).
         bool NothingToBuild { get { return VictoryExe != null || (!UseAmdEngine && (File.Exists(Path.Combine(root, "victory.exe")) || File.Exists(Path.Combine(AppDir, "victory.exe")))); } }
 
-        // cargo.exe where rustup puts it: %CARGO_HOME%\bin when set, else %USERPROFILE%\.cargo\bin, or anywhere on PATH.
+        // ---------------------------------------------------------------- is the engine older than the source?
+        // A launcher that played whatever binary it found ran yesterday's engine after a pull, with every
+        // switch right and no FSR in it (2026-11-28: target\diag\victory.exe of the day before while the
+        // environment said VICTORY_FSR=1). The engine is rebuilt when the newest input of a build is newer
+        // than it: any .rs or .toml under the source, build.rs, and Cargo.toml / Cargo.lock /
+        // rust-toolchain.toml at its root. `target` and dot directories are not inputs. One walk per
+        // launch: memoised here, never per frame.
+        DateTime? newestInput;
+        string newestInputOf;
+
+        /// The newest input of a build in the source folder, cached for the launch.
+        DateTime NewestInput()
+        {
+            var src = SourceDir;
+            if (src == null) return DateTime.MinValue;
+            if (newestInput.HasValue && newestInputOf == src) return newestInput.Value;
+            var newest = NewestInputIn(src);
+            newestInput = newest;
+            newestInputOf = src;
+            return newest;
+        }
+
+        /// The newest .rs/.toml/build.rs under `folder`, `target` and dot directories left out.
+        public static DateTime NewestInputIn(string folder)
+        {
+            var newest = DateTime.MinValue;
+            try { Walk(new DirectoryInfo(folder), 0, ref newest); } catch (Exception) { }
+            return newest;
+        }
+
+        static void Walk(DirectoryInfo dir, int depth, ref DateTime newest)
+        {
+            if (depth > 12) return;
+            try
+            {
+                foreach (var f in dir.EnumerateFiles())
+                {
+                    var name = f.Name;
+                    bool input = name.EndsWith(".rs", StringComparison.OrdinalIgnoreCase)
+                              || name.EndsWith(".toml", StringComparison.OrdinalIgnoreCase)
+                              || name.Equals("build.rs", StringComparison.OrdinalIgnoreCase);
+                    if (input && f.LastWriteTimeUtc > newest) newest = f.LastWriteTimeUtc;
+                }
+                foreach (var d in dir.EnumerateDirectories())
+                {
+                    var name = d.Name;
+                    if (name.StartsWith(".") || name.Equals("target", StringComparison.OrdinalIgnoreCase)) continue;
+                    Walk(d, depth + 1, ref newest);
+                }
+            }
+            catch (Exception) { }   // a folder that cannot be listed is no input we know of
+        }
+
+        /// The engine file the launcher would start, when it is older than the source it was built from.
+        public string OutdatedEngine
+        {
+            get
+            {
+                var exe = VictoryExe;
+                if (exe == null || UseAmdEngine || !File.Exists(exe)) return null;
+                try { return NewestInput() > File.GetLastWriteTimeUtc(exe) ? exe : null; }
+                catch (Exception) { return null; }
+            }
+        }
+
+        public bool EngineOutdated { get { return OutdatedEngine != null; } }
+
+        /// What the Setup step and PLAY say when the engine is older than its source: both times, in the
+        /// person's language.
+        public string OutdatedEngineLine()
+        {
+            var exe = OutdatedEngine;
+            if (exe == null) return null;
+            return string.Format(L("the source is newer than {0} (source {1:yyyy-MM-dd HH:mm}, engine {2:yyyy-MM-dd HH:mm} UTC)",
+                                   "o codigo e mais recente que {0} (codigo {1:yyyy-MM-dd HH:mm}, motor {2:yyyy-MM-dd HH:mm} UTC)",
+                                   "le code est plus recent que {0} (code {1:yyyy-MM-dd HH:mm}, moteur {2:yyyy-MM-dd HH:mm} UTC)"),
+                                 Path.GetFileName(exe), NewestInput(), File.GetLastWriteTimeUtc(exe));
+        }
+
+        // cargo.exe where rustup puts it: the CARGO_HOME folder when set, else the user profile's .cargo folder, or anywhere on PATH.
         static string FoundCargo()
         {
             var home = Environment.GetEnvironmentVariable("CARGO_HOME");
@@ -880,12 +1052,28 @@ namespace VIctoryLauncher
             var log = Path.Combine(dataRoot, "logs", logName);
             Directory.CreateDirectory(Path.GetDirectoryName(log));
             int crates = 0;
+            // No --bin: the package's own binary is built, whatever a tree may call it. Naming one broke
+            // every tree that names another ("no bin target named ... in `victory` package", 2026-11-29).
             var psi = new ProcessStartInfo(CargoExe, "build --locked --profile diag -p victory --features diagnostics") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = folder };
             var cargoBin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo", "bin");
             psi.EnvironmentVariables["PATH"] = cargoBin + ";" + Environment.GetEnvironmentVariable("PATH");
             // A storage folder on another drive (Storage.cs): the build goes there, not into the source folder.
-            if (StorageRoot != null) psi.EnvironmentVariables["CARGO_TARGET_DIR"] = BuildTarget(folder);
+            // Read once, into `target`: the message saying where the build landed and the check that looks for
+            // it print and read this one value, so they cannot disagree.
+            var target = BuildTarget(folder);
+            if (StorageRoot != null) psi.EnvironmentVariables["CARGO_TARGET_DIR"] = target;
             Log(string.Format(L("Building {0}... Log: ", "A compilar {0}... Log: "), what) + log);
+            Log(L("Its output folder: ", "A pasta de saida: ") + Path.Combine(target, "diag") + (StorageRoot != null ? L("  (the storage drive)", "  (o disco de armazenamento)") : ""));
+            SayWhatIsBuilt(folder);
+            // No cargo at all is not a build that failed: it is a toolchain that is not there, and saying which
+            // of the two it is saves the player reading a log (a report of 29/11/2026).
+            if (FoundCargo() == null)
+            {
+                Log(L("No Rust toolchain: cargo is neither in %USERPROFILE%\\.cargo\\bin nor on PATH. The Setup step Rust installs it; run that, then build again.",
+                      "Sem Rust: o cargo nao esta em %USERPROFILE%\\.cargo\\bin nem no PATH. O passo Rust do Preparar instala-o; corre-o e compila outra vez."));
+                return false;
+            }
+            var started = DateTime.Now;
             using (var writer = new StreamWriter(log, false))
             {
                 Process p;
@@ -904,14 +1092,16 @@ namespace VIctoryLauncher
                 p.OutputDataReceived += sink; p.ErrorDataReceived += sink;
                 p.BeginOutputReadLine(); p.BeginErrorReadLine();
                 p.WaitForExit();
-                Log(p.ExitCode == 0 ? what + L(": built.", ": compilado.") : L("The build failed: see ", "A compilacao falhou: ve ") + log);
+                var seconds = (int)Math.Round((DateTime.Now - started).TotalSeconds);
+                Log(p.ExitCode == 0 ? what + string.Format(L(": built in {0} s.", ": compilado em {0} s."), seconds) : L("The build failed: see ", "A compilacao falhou: ve ") + log);
                 BeginInvoke(new Action(() => { Refresh2(); ProbeGpu(); }));
+                if (p.ExitCode == 0) SayWhatWasBuilt(folder, seconds);
                 if (p.ExitCode == 0) EnsureAgility();
                 if (p.ExitCode != 0)
                 {
                     writer.Flush();
-                    TellErrors(log, 0);
-                    BeginInvoke(new Action(() => MessageBox.Show(this, L("The build failed. The reason is in the Activity box and in ", "A compilacao falhou. O motivo esta na caixa Atividade e em ") + log
+                    var why = ExplainBuildFailure(log);
+                    BeginInvoke(new Action(() => MessageBox.Show(this, why + "\r\n\r\n" + L("The whole log: ", "O log todo: ") + log
                         + L("\r\n\r\nHelp > Send errors to Discord makes a package with it.", "\r\n\r\nAjuda > Enviar erros no Discord faz um pacote com isto."), "Julia's Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
                 }
                 return p.ExitCode == 0;
@@ -1015,6 +1205,110 @@ namespace VIctoryLauncher
         }
 
         // The lines of a log written since `mark` that say what went wrong (at most 8).
+        // The executables in `dir` that are not `bin`: a tree that renamed its binary, or an older build under a
+        // name the launcher also looks for. Read from the folder, so nothing here spells either name.
+        static string[] OtherExes(string dir, string bin)
+        {
+            try
+            {
+                return Directory.Exists(dir)
+                    ? Directory.GetFiles(dir, "*.exe").Where(p => !string.Equals(Path.GetFileNameWithoutExtension(p), bin, StringComparison.OrdinalIgnoreCase)).ToArray()
+                    : Array.Empty<string>();
+            }
+            catch (Exception) { return Array.Empty<string>(); }
+        }
+
+        // The binary this tree builds: `[[bin]] name`, else the package's name. A tree may rename it
+        // (a tree may rename it), and the launcher looks for either, so the page can say which one it makes.
+        static string BuiltBin(string folder)
+        {
+            try
+            {
+                var manifest = Path.Combine(folder, "apps", "victory", "Cargo.toml");
+                if (!File.Exists(manifest)) return null;
+                var text = File.ReadAllText(manifest);
+                var bin = Regex.Match(text, "(?m)^\\[\\[bin\\]\\][^\\[]*?^\\s*name\\s*=\\s*\"([^\"]+)\"");
+                if (bin.Success) return bin.Groups[1].Value;
+                var pkg = Regex.Match(text, "(?ms)^\\[package\\].*?^\\s*name\\s*=\\s*\"([^\"]+)\"");
+                return pkg.Success ? pkg.Groups[1].Value : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // Which file this step will change, said before it starts: a folder that also holds the other name from
+        // an older build leaves its date alone, and a player watching that date would think nothing happened.
+        void SayWhatIsBuilt(string folder)
+        {
+            var bin = BuiltBin(folder);
+            if (bin == null) return;
+            Log(string.Format(L("This tree builds {0}.exe, the file PLAY runs.", "Esta arvore compila {0}.exe, o ficheiro que o JOGAR corre."), bin));
+            foreach (var other in OtherExes(Path.Combine(BuildTarget(folder), "diag"), bin))
+                Log(string.Format(L("{0} is in that folder too, from another build: it will not change, so ignore its date.",
+                                    "{0} tambem esta nessa pasta, de outro build: nao muda, por isso ignora a data dele."), Path.GetFileName(other)));
+        }
+
+        // Cargo exited well: say where the engine landed, and whose copy PLAY will actually run. A build that
+        // exits 0 with no file in its own output folder is printed with the folder it looked in rather than
+        // passed off as a compiler error (a report of 29/11/2026: the log said Finished, the page said not
+        // built).
+        void SayWhatWasBuilt(string folder, int seconds)
+        {
+            var bin = BuiltBin(folder) ?? "victory";
+            var made = Path.Combine(BuildTarget(folder), "diag", bin + ".exe");
+            if (!File.Exists(made))
+            {
+                Log(string.Format(L("Built in {0} s, but there is no {1}.exe in {2}. The tree is {3}.",
+                                    "Compilou em {0} s, mas nao ha {1}.exe em {2}. A arvore e {3}."), seconds, bin, made, folder));
+            }
+            else
+            {
+                Log(L("Built: ", "Compilado: ") + made);
+                foreach (var other in OtherExes(Path.GetDirectoryName(made), bin).Where(p => File.GetLastWriteTimeUtc(p) > File.GetLastWriteTimeUtc(made)))
+                    Log(string.Format(L("{0} in the same folder is newer and PLAY runs that one instead.", "O {0} na mesma pasta e mais recente e o JOGAR corre esse."), Path.GetFileName(other)));
+            }
+            var plays = OwnExeCandidates.FirstOrDefault(File.Exists);
+            Log(L("PLAY runs: ", "O JOGAR corre: ") + (plays ?? L("nothing yet (press PLAY or reopen the launcher)", "nada ainda (carrega em JOGAR ou reabre o launcher)")));
+        }
+
+        // Why a build failed, in the words of the box the player reads: cargo's own last lines, then the one
+        // cause that is not the code's fault and is fixed differently from a compiler error.
+        string ExplainBuildFailure(string log)
+        {
+            var tail = "";
+            try
+            {
+                var lines = File.ReadAllLines(log).Where(l => l.Trim().Length > 0).ToList();
+                foreach (var line in lines.Skip(Math.Max(0, lines.Count - 10)))
+                    Log("   " + (line.Length > 220 ? line.Substring(0, 220) + "..." : line));
+                tail = string.Join("\n", lines.Skip(Math.Max(0, lines.Count - 120)));
+            }
+            catch (Exception) { }
+            Log(L("The build failed. Log: ", "A compilacao falhou. Log: ") + log);
+            // In use: the file is open (the game, or a build still going). Named by the lock itself, or by the
+            // path it could not replace, so a Defender block on a temp folder (the same "Access is denied", a
+            // different fix) is not mistaken for it.
+            var locked = Regex.IsMatch(tail, "(?i)being used by another process|LNK1104|os error 32")
+                || Regex.IsMatch(tail, "(?i)access is denied|os error 5\\b") && Regex.IsMatch(tail, "(?i)\\.exe\\b");
+            if (locked)
+            {
+                // Not the build's fault: the engine's file is open (the game, or a build still going) and cargo
+                // cannot replace it. Closing it and building again is the whole fix.
+                Log(L("The engine's file is in use: close the game (and any build still running) and build again. Nothing about the build is wrong.",
+                      "O ficheiro do motor esta em uso: fecha o jogo (e qualquer build a correr) e compila outra vez. O build nao tem nada de errado."));
+                return L("The engine's file is in use, usually because the game is still open.\r\n\r\nClose the game and press Build again: nothing about the build is wrong.",
+                         "O ficheiro do motor esta em uso, normalmente porque o jogo ainda esta aberto.\r\n\r\nFecha o jogo e carrega em Compilar: o build nao tem nada de errado.");
+            }
+            if (Regex.IsMatch(tail, "(?i)(cannot find|could not find|not found|failed to find).{0,60}link\\.exe|link\\.exe.{0,60}(cannot find|could not find|not found)|MSB8020|v143|VCToolsInstallDir"))
+            {
+                Log(L("No C++ build tools: the linker (link.exe) is missing. Setup's Visual Studio Build Tools step installs them; then build again.",
+                      "Sem ferramentas C++: falta o linker (link.exe). O passo Visual Studio Build Tools do Preparar instala-as; depois compila outra vez."));
+                return L("The C++ build tools are missing (no link.exe).\r\n\r\nPress the Visual Studio Build Tools step in Setup, then Build again.",
+                         "Faltam as ferramentas C++ (sem link.exe).\r\n\r\nCarrega no passo Visual Studio Build Tools no Preparar e depois em Compilar.");
+            }
+            return L("The build failed: cargo's last lines are in the Activity box above, and the whole log is at the path there.",
+                     "A compilacao falhou: as ultimas linhas do cargo estao na caixa Atividade acima e o log todo no caminho la indicado.");
+        }
+
         void TellErrors(string log, long mark)
         {
             try

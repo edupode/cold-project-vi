@@ -7597,6 +7597,23 @@ impl HostList {
             let kept = if prelude_pool() { PRELUDES.lock().unwrap_or_else(|e| e.into_inner()).pop() } else { None };
             *held = kept.or_else(|| host().and_then(|h| h.make_prelude()).map(|p| (p, now_ms())));
         }
+        if held.is_none() {
+            // Refused, which is what a 16 GB PC did when its shared segment was full: every submission in
+            // flight is waited for and every empty pooled block goes (see `crate::pool::release_spares`), so
+            // what they held is really back, and one list is asked for again. A frame that costs a wait is a
+            // frame; the session lives. If that fails too the list is not there and the run still ends as a
+            // host GPU failure: without it the textures of the frame cannot be recorded at all.
+            settle_now(WHY_SYNC);
+            let let_go = crate::pool::release_spares();
+            let kept = if prelude_pool() { PRELUDES.lock().unwrap_or_else(|e| e.into_inner()).pop() } else { None };
+            *held = kept.or_else(|| host().and_then(|h| h.make_prelude()).map(|p| (p, now_ms())));
+            if held.is_some() {
+                tracing::warn!(
+                    let_go,
+                    "a host list for a state prelude was refused; waiting for the card and letting the empty blocks go gave one"
+                );
+            }
+        }
         let Some(((allocator, list), made)) = held.as_mut() else {
             fail(format_args!("no host list for a state prelude"));
         };
@@ -9985,6 +10002,13 @@ impl Meter {
                      with less than was mapped (looked at again)"
                 );
             }
+            let straddled = crate::texture::STRADDLED.swap(0, Ordering::Relaxed) as f64 / frames;
+            if straddled > 0.0 {
+                tracing::info!(
+                    "texture reads per frame thrown away because the runtime changed a mapping across them: {straddled:.2} \
+                     (read again once the change was over, or through the waiting path)"
+                );
+            }
             let [read, waited] =
                 [0, 1].map(|i| crate::texture::EXACT_UNLOCKED[i].swap(0, Ordering::Relaxed) as f64 / frames);
             if read + waited > 0.0 {
@@ -10833,7 +10857,18 @@ impl Host {
             None => window(width, height)?,
         };
         self.log_video_memory("right before the swap chain is made");
-        let out = presented_size(hwnd, (width, height));
+        // AMD's frame generation interpolates exactly what is presented: FidelityFX's frame
+        // interpolation writes into the swap chain's buffers, and thanks to 2026-11-29 it was
+        // made for the title's own size (1920x1080) while presenting into a borderless
+        // 2560x1440 buffer -- the effect and its buffers did not agree. With it, the buffers are
+        // the frame's size and the window scales them (the copy is also one instead of a fit).
+        let wanted = presented_size(hwnd, (width, height));
+        if crate::streamline::fsr::interpolates()
+            && (wanted.0 as f32 / wanted.1.max(1) as f32 - width as f32 / height.max(1) as f32).abs() > 0.01
+        {
+            crate::streamline::fsr::unfit([wanted.0, wanted.1], [width, height]);
+        }
+        let out = if crate::streamline::fsr::interpolates() { (width, height) } else { wanted };
         // SAFETY: plain object creation for our window.
         unsafe {
             let factory: IDXGIFactory2 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;

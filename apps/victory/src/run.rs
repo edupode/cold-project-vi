@@ -126,6 +126,20 @@ pub fn run(
     // FidelityFX path, which DLSS takes over (`native_1440p::prepare_upscaler`).
     let mut asked = victory_hle::streamline::Asked::from_env().map_err(anyhow::Error::msg)?;
     asked.series_s = matches!(console, Console::SeriesS);
+    // `[upscaling]` of victory.toml (what the launcher writes, docs/FSR.md), the environment
+    // having already won in the config's own resolution. Off unless asked for.
+    if let Some(on) = cfg.upscaling.fsr {
+        asked.fsr = asked.fsr || on;
+    }
+    if let Some(on) = cfg.upscaling.frame_gen {
+        asked.fsr_framegen = asked.fsr_framegen || on;
+    }
+    if let Some(name) = cfg.upscaling.mode.as_deref() {
+        match victory_hle::streamline::Mode::from_name(name) {
+            Some(mode) => asked.mode = mode,
+            None => println!("upscaling      [upscaling] mode = {name}: not one of nativeaa (dlaa), quality, balanced, performance, ultraperformance; the default holds"),
+        }
+    }
     let available = victory_hle::streamline::init(&asked);
     // `VICTORY_FSR_PATH=1`: the title's FidelityFX path at VICTORY_DLSS_MODE's
     // scale with its own FidelityFX upscaling (no Streamline): DLSS's
@@ -133,7 +147,8 @@ pub fn run(
     let fsr_path = std::env::var_os("VICTORY_FSR_PATH").is_some_and(|v| v == "1");
     // (FSR 3 frame generation reads the upscaling's inputs as DLSS Frame
     // Generation does: the title renders through its FidelityFX path too.)
-    let upscaler = (available.dlss || available.framegen || available.fsr_framegen || fsr_path).then_some(asked.mode);
+    let upscaler = (available.dlss || available.fsr_upscale || available.framegen || available.fsr_framegen || fsr_path)
+        .then_some(asked.mode);
     // What this card does for frame generation (also on the picture for the first seconds).
     for (i, line) in victory_hle::streamline::notice_at_start().iter().enumerate() {
         println!("{}{line}", if i == 0 { "frame gen      " } else { "               " });
@@ -143,9 +158,20 @@ pub fn run(
     }
     if asked.any() {
         println!(
-            "upscaling      DLSS {}, frame generation {}{}",
+            "upscaling      DLSS {}, FSR {}, frame generation {}{}",
             if available.dlss { "on" } else if asked.dlss { "asked, not available" } else { "off" },
-            if available.framegen { "on" } else if asked.framegen { "asked, not available" } else { "off" },
+            if available.fsr_upscale { "on" } else if asked.fsr { "asked, not available" } else { "off" },
+            // Which frame generation runs, not only whether DLSS's does: on a Radeon AMD's is the
+            // one making frames, and this line said "off" while its context was made (2026-11-29).
+            if available.framegen {
+                "on (DLSS)"
+            } else if available.fsr_framegen {
+                "on (AMD's)"
+            } else if asked.framegen || asked.fsr_framegen {
+                "asked, not available"
+            } else {
+                "off"
+            },
             upscaler.map(|m| format!(", scene at the {} scale ({})", m.name(), m.scale())).unwrap_or_default()
         );
     }

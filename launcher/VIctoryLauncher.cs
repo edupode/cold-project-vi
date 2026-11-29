@@ -32,6 +32,30 @@ namespace VIctoryLauncher
                 try { File.AppendAllText(ErrorFile, DateTime.Now + "  " + e.Exception + Environment.NewLine); } catch (Exception) { }
                 MessageBox.Show("Julia's Launcher: " + e.Exception.Message + "\r\n\r\n(Help > Send errors to Discord)", "Julia's Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
+            // `--stale-check <source folder> <engine exe> <result file>`: for scripts\test-launcher-stale.ps1,
+            // which proves the freshness rule without the game (a windowless program has no console to print
+            // to). The same walk the Setup step and PLAY use.
+            int stale = Array.IndexOf(args, "--stale-check");
+            if (stale >= 0 && stale + 2 < args.Length)
+            {
+                var src = args[stale + 1];
+                var engineExe = args[stale + 2];
+                var result = stale + 3 < args.Length ? args[stale + 3] : null;
+                // The verdict is the exit code (0 fresh, 1 stale, 2 error): a windowless program has no
+                // console, and a file in a temporary folder proved unreliable under the test's own profile.
+                // The times go beside it when a file was named.
+                try
+                {
+                    var newest = LauncherForm.NewestInputIn(src);
+                    var engine = File.Exists(engineExe) ? File.GetLastWriteTimeUtc(engineExe) : DateTime.MinValue;
+                    var newer = newest > engine;
+                    if (!string.IsNullOrEmpty(result))
+                        try { File.WriteAllText(result, (newer ? "stale " : "fresh ") + newest.ToString("o") + " " + engine.ToString("o")); }
+                        catch (Exception) { }
+                    return newer ? 1 : 0;
+                }
+                catch (Exception) { return 2; }
+            }
             // The installer's one administrator step (installer\VI.iss): Windows settings, then out.
             if (args.Contains("--admin-setup")) return AdminTasks.Run(args);
             // The Setup page's virtual memory step, run as administrator (no PowerShell).
@@ -40,6 +64,9 @@ namespace VIctoryLauncher
             if (args.Contains("--rebar-profile")) return SmoothMotion.SetRebar(true) == null ? 0 : 1;
             // AMD Fluid Motion Frames through ADLX, in a process of its own (AmdFluidMotion.cs).
             if (args.Contains("--afmf")) return AmdFluidMotion.Child(args);
+            // The driver's own view through ADLX (AFMF, its FSR upscaling and frame generation
+            // upgrade), in a process of its own: a guess that ends it ends nothing else.
+            if (args.Contains("--adlx")) return AmdFluidMotion.Child(args);
             // After an update: the launcher it replaced ends first (it still holds the one-launcher lock).
             int wait = Array.IndexOf(args, "--wait-pid");
             int pid;
@@ -823,6 +850,12 @@ namespace VIctoryLauncher
             fgBox = new Dropdown { Location = new Point(X + 220, y + 2), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Text };
             fgBox.SelectedIndexChanged += (s, e) => PickFg();
             page.Controls.Add(fgBox);
+            y += 38;
+            // Which upscaler does the title's own: AMD's FSR at a render scale, or the title's as today.
+            page.Controls.Add(new Label { Text = L("Upscaling", "Upscaling", "Upscaling"), Location = new Point(X, y + 6), AutoSize = true, ForeColor = Theme.Soft, BackColor = Theme.Back, Font = Theme.Ui(9.5f) });
+            fsrBox = new Dropdown { Location = new Point(X + 220, y + 2), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Text };
+            fsrBox.SelectedIndexChanged += (s, e) => PickFsr();
+            page.Controls.Add(fsrBox);
             y += 40;
             explain = new Label { Location = new Point(X, y), Size = new Size(W, 40), ForeColor = Theme.Muted, BackColor = Theme.Back, Font = Theme.Ui(9f),
                 Text = L("Point at an option for the details. Tested: tried on edupode's PC (RTX 5070 Ti laptop).", "Passa o rato por uma opcao para ver os detalhes. Testado: experimentado no PC do edupode (portatil RTX 5070 Ti).", "Survole une option pour les détails. Testé : essayé sur le PC d'edupode (portable RTX 5070 Ti).") };
@@ -1659,7 +1692,18 @@ namespace VIctoryLauncher
             var exe = VictoryExe;
             if (buildStatus != null)
             {
-                buildStatus.Text = exe != null ? "✓  " + exe : UseAmdEngine
+                if (exe != null && EngineOutdated)
+            {
+                buildStatus.Text = "\u26a0  " + L("Rebuild: ", "Recompilar: ", "Recompiler : ") + OutdatedEngineLine();
+                buildStatus.ForeColor = Theme.Warn;
+                var stale = steps != null ? steps.FirstOrDefault(st => st.Fix == (Func<bool>)BuildBlocking) : null;
+                if (stale != null)
+                {
+                    var title = L("Rebuild VIctory (the source is newer than the engine)", "Recompilar o VIctory (o codigo e mais recente que o motor)", "Recompiler VIctory (le code est plus recent que le moteur)");
+                    if (stale.Title != title) { stale.Title = title; stale.FixText = L("Rebuild", "Recompilar", "Recompiler"); }
+                }
+            }
+            else buildStatus.Text = exe != null ? "✓  " + exe : UseAmdEngine
                     ? L("The AMD engine is not built yet: Setup > 'AMD engine (Belobug)'.", "O motor AMD ainda nao foi compilado: Preparar > 'Motor AMD (Belobug)'.")
                     : L("Not built yet: press 'Build VIctory' (needs Rust and Visual Studio Build Tools).", "Ainda nao compilado: carrega em 'Compilar VIctory' (precisa do Rust e do Visual Studio Build Tools).");
                 buildStatus.ForeColor = exe != null ? Theme.Good : Theme.Warn;
@@ -1912,6 +1956,7 @@ namespace VIctoryLauncher
             catch (Exception) { }
             DetectCards();
             FillFgBox();
+            FillFsrBox();
             rebar = rebarBios;
             if (!FrameGenAvailable) smoothBox.Checked = false;
             // Integrated graphics, once: the lightest options whatever an earlier launcher saved (it had read the
@@ -2012,7 +2057,10 @@ namespace VIctoryLauncher
             set("VICTORY_GAME_DIR", gameBox.Text.Trim());
             set("VICTORY_CACHE_DIR", cacheDir);
             set("VICTORY_DATA_DIR", dataDir);
-            set("VICTORY_LOG", "warn,victory_gpu::host=info,victory_gpu::copystat=info,victory_gpu::framegen=info");
+            // `victory_gpu::streamline` names the upscaler that takes each upscale
+            // (DLSS or AMD's, with the model ffxQuery reports) and `fidelityfx` the
+            // title's first dispatch: the lines that answer "did FSR run?" in a log.
+            set("VICTORY_LOG", "warn,victory_gpu::host=info,victory_gpu::copystat=info,victory_gpu::framegen=info,victory_gpu::streamline=info,victory_gpu::texture=info,victory_hle::modules::fidelityfx=info");
             // The cgbj base (Play-VIctory.cmd pareto-residency) for a 12 GB card.
             set("VICTORY_DISPLAY_MODE", DisplayWidth + "x" + DisplayHeight);
             set("VICTORY_CARD_BUFFERS_MB", "1536");
@@ -2140,6 +2188,7 @@ namespace VIctoryLauncher
             }
             // DLSS Frame Generation or FSR 3 (Hardware.cs): over the preset's upscaler, so after its scale is known.
             VendorFrameGen(e);
+            FsrUpscaling(e);
             set("VICTORY_VRAM_RESERVE", reserveBox.Checked ? "max" : "0");
             // The copy and refresh helpers by the PC's logical cores, for everyone: three quarters, at least 4 left to
             // the title's own threads, 2 to 24 (12 -> 8, 16 -> 12, 20 -> 15, 24 -> 18, 32 -> 24). Half of them, at most
@@ -2156,7 +2205,7 @@ namespace VIctoryLauncher
             if (loadingBox.Checked) set("VICTORY_BAKE_NO_WAIT", "1");
             // The F3 panel's "FRAME GEN" line: the driver's frame generation runs outside the emulator.
             set("VICTORY_PANEL_FRAMEGEN", !smoothBox.Checked ? "OFF" : rtxFrameGen ? "SMOOTH MOTION" : NvSmoothHere ? "NVSMOOTH30"
-                : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "FSR 3" : OwnFrameGen ? "VI 2X" : "OFF");
+                : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "AMD FG" : OwnFrameGen ? "VI 2X" : "OFF");
             // The game ends with this code to be started again by the launcher (crates\victory-gpu\src\host\menu.rs,
             // restart); the first start of a new victory.exe plays 10 seconds (as VIctory-NVIDIA has it since c1cbdc9) and asks for it (it would stay near 14 FPS).
             set("VICTORY_RESTART_EXIT", RestartExitCode.ToString());
@@ -2165,6 +2214,8 @@ namespace VIctoryLauncher
             // The F1 menu (crates\victory-gpu\src\host\menu.rs): the launcher's choices as it shows them (it does not
             // change them there: the Play page does), then the switches a player changed in it.
             if (!e.ContainsKey("VICTORY_MENU_DLSS")) set("VICTORY_MENU_DLSS", "off");
+            // AMD's upscaler (VICTORY_FSR): the F1 menu's line for it, once the app has the files.
+            if (!e.ContainsKey("VICTORY_MENU_FSR")) set("VICTORY_MENU_FSR", FsrMode == "off" ? "" : FsrMode);
             if (!e.ContainsKey("VICTORY_MENU_FRAMEGEN")) set("VICTORY_MENU_FRAMEGEN", "0");
             if (!e.ContainsKey("VICTORY_MENU_FG_TYPE")) set("VICTORY_MENU_FG_TYPE", "auto");
             set("VICTORY_MENU_FPS", e.ContainsKey("VICTORY_FPS_MAX") ? e["VICTORY_FPS_MAX"] : "1000");
@@ -2356,6 +2407,9 @@ namespace VIctoryLauncher
                 try
                 {
                     writer.WriteLine("# " + ExeLine());
+                    // What the Radeon driver itself knows of the program it is about to run: ADLX has no
+                    // per-application surface, so Adrenalin's own records are the only answer there is.
+                    if (hasRadeon) writer.WriteLine("# Radeon driver: " + AmdFluidMotion.Known(VictoryExe));
                     writer.WriteLine("# effective settings (" + (UseAmdEngine ? "AMD engine" : "engine " + ReadSetting("engine")) + "; [F1] = changed in the game's F1 menu, over the launcher):");
                     foreach (var kv in env.Where(kv => kv.Key.StartsWith("VICTORY_")).OrderBy(kv => kv.Key, StringComparer.Ordinal))
                         writer.WriteLine("#   " + kv.Key + "=" + kv.Value + (f1.Contains(kv.Key) ? "   [F1]" : ""));
@@ -2410,6 +2464,18 @@ namespace VIctoryLauncher
                 return;
             }
             if (!ClearOtherPreparations()) return;
+            // An engine older than the source is yesterday's: it was built before the code that is here now,
+            // and playing it hides every change (2026-11-28: a session on a victory.exe of the day before, with
+            // VICTORY_FSR=1 in its environment and no FSR in it). Rebuild first, and say why.
+            if (EngineOutdated)
+            {
+                Log(L("Not starting: ", "Nao arranco: ", "Je ne démarre pas : ") + OutdatedEngineLine());
+                Log(L("Rebuilding the engine from this folder first; PLAY opens again when it is done.",
+                      "A recompilar o motor a partir desta pasta primeiro; o JOGAR abre outra vez quando acabar.",
+                      "Je recompile d'abord le moteur depuis ce dossier ; JOUER se rouvre quand c'est fini."));
+                Build();
+                return;
+            }
             SaveSettings();
             var state = State();
             if (state == GameState.Running)
@@ -2697,7 +2763,7 @@ namespace VIctoryLauncher
                     "lang=" + Lang, "cache=" + cacheDir, "data=" + dataDir,
                     "game=" + gameBox.Text.Trim(), "exe=" + (exeChoice ?? ""), "mode=" + modeIndex,
                     "panel=" + b(panelBox), "borderless=" + b(borderlessBox), "fps60=" + b(fps60Box), "reserve=" + b(reserveBox),
-                    "smooth=" + b(smoothBox), "quality=" + b(qualityBox), "faces=" + b(facesBox), "loading=" + b(loadingBox), "lighter=" + b(lighterBox), "fights=" + b(fightsBox), "warm=" + b(warmBox), "cpu=" + b(cpuBox), "output=" + (outputBox == null ? 0 : outputBox.SelectedIndex),
+                    "smooth=" + b(smoothBox), "quality=" + b(qualityBox), "faces=" + b(facesBox), "loading=" + b(loadingBox), "lighter=" + b(lighterBox), "fights=" + b(fightsBox), "warm=" + b(warmBox), "cpu=" + b(cpuBox), "output=" + (outputBox == null ? 0 : outputBox.SelectedIndex), "fsr=" + FsrMode,
                 };
                 // The other keys (shaders=, engine=, custom=, source=...) are kept: this used to drop them.
                 var keys = new HashSet<string>(mine.Select(l => l.Substring(0, l.IndexOf('=') + 1)));
