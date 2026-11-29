@@ -326,7 +326,9 @@ namespace VIctoryLauncher
                 L("Graphics card makers", "Fabricantes de placas", "Fabricants de cartes"),
                 L("RAM", "RAM", "RAM"),
                 L("Windows", "Windows", "Windows"),
-                L("How many have it", "Quantos tem", "Combien l'ont") })
+                L("How many have it", "Quantos tem", "Combien l'ont"),
+                L("FPS by card series (median of the PCs' games; CPU and GPU time a frame)", "FPS por serie de placa (mediana dos jogos dos PCs; tempo de CPU e GPU por frame)", "FPS par série de carte (médiane ; temps CPU et GPU par image)"),
+                L("FPS by frame generation", "FPS por geracao de frames", "FPS par génération d'images") })
             {
                 var c = new BarChart { Location = new Point(X, y + 26), Size = new Size(W, 60), Empty = "..." };
                 var h = new Label { Location = new Point(X, y), Size = new Size(W, 22), Text = title, ForeColor = Theme.Text, BackColor = Theme.Back, Font = Theme.UiBold(9.5f) };
@@ -392,6 +394,15 @@ namespace VIctoryLauncher
             return "";
         }
 
+        // This PC's card series as the stats name it ("RTX 40", "GTX 16", "Radeon RX 7000").
+        string MySeries()
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(gpuName ?? "", @"(RTX|GTX)\s*(\d{2})\d{2}");
+            if (m.Success) return m.Groups[1].Value + " " + m.Groups[2].Value;
+            m = System.Text.RegularExpressions.Regex.Match(radeonName ?? "", @"RX\s*(\d)\d{3}");
+            return m.Success ? "Radeon RX " + m.Groups[1].Value + "000" : "";
+        }
+
         void FillStats(Dictionary<string, object> s, Label head, StatsTable table, List<Tuple<string, BarChart>> charts)
         {
             if (s == null)
@@ -454,6 +465,16 @@ namespace VIctoryLauncher
                     Tuple.Create(L("SSD", "SSD", "SSD"), Num(pct, "ssd"), Num(pct, "ssd").ToString("0") + " %"),
                 },
             };
+            // FPS charts: the bar as long as the median FPS; the number, how many PCs, and the frame's CPU and GPU time.
+            Func<string, List<Tuple<string, double, string>>> fpsBy = key => Rows(s, key)
+                .Where(r => r.ContainsKey("fps_median"))
+                .OrderByDescending(r => Num(r, "fps_median"))
+                .Select(r => Tuple.Create(r["name"] as string, Num(r, "fps_median"),
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.#} FPS  ({1:0} PCs){2}", Num(r, "fps_median"), Num(r, "fps_pcs"),
+                        r.ContainsKey("cpu_ms") ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "  CPU {0:0} ms, GPU {1:0} ms", Num(r, "cpu_ms"), Num(r, "gpu_ms")) : "")))
+                .ToList();
+            sets.Add(fpsBy("fps_series"));
+            sets.Add(fpsBy("fps_framegen"));
             // Which line of each chart this PC belongs to: its card's maker, its RAM, its Windows.
             var vendor = MyVendor();
             var ram = ((int)Math.Round(ramGb)).ToString() + " GB";
@@ -462,6 +483,8 @@ namespace VIctoryLauncher
                 n => vendor.Length > 0 && (n ?? "").ToLowerInvariant().Contains(vendor),
                 n => ramGb > 0 && n == ram,
                 n => (n ?? "").Contains(win),
+                null,
+                n => MySeries().Length > 0 && n == MySeries(),
                 null,
             };
             // Each chart takes the room its lines need; what is below moves down by the difference.

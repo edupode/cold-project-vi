@@ -26,6 +26,8 @@ const FIELDS = {
 const OPTIONAL = {
   fps_median: 'number', fps_low: 'number', fps_minutes: 'number',
   fps_preset: 'string', fps_engine: 'string', fps_version: 'string',
+  // From launcher 0.3.52: the frame's CPU preparing and GPU time (medians, ms) and the frame generation it ran.
+  fps_cpu_ms: 'number', fps_gpu_ms: 'number', fps_framegen: 'string',
 };
 const ID = /^VI-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
 const MAX_BODY = 2048;
@@ -94,7 +96,18 @@ async function stats(env) {
   const fps = list => {
     const m = measured(list);
     if (m.length < 3) return {};
-    return { fps_pcs: m.length, fps_median: Math.round(median(m.map(r => r.fps_median)) * 10) / 10, fps_low: Math.round(median(m.map(r => Number(r.fps_low) || 0)) * 10) / 10 };
+    const ms = f => { const v = m.filter(r => typeof r[f] === 'number'); return v.length >= 3 ? Math.round(median(v.map(r => r[f])) * 10) / 10 : undefined; };
+    return { fps_pcs: m.length, fps_median: Math.round(median(m.map(r => r.fps_median)) * 10) / 10, fps_low: Math.round(median(m.map(r => Number(r.fps_low) || 0)) * 10) / 10,
+      cpu_ms: ms('fps_cpu_ms'), gpu_ms: ms('fps_gpu_ms') };
+  };
+  // A card's series: "RTX 40", "GTX 16", "Radeon RX 7000"...
+  const series = r => {
+    const g = r.gpu || '';
+    let m = g.match(/(RTX|GTX)\s*(\d{2})\d{2}/);
+    if (m) return `${m[1]} ${m[2]}`;
+    m = g.match(/RX\s*(\d)\d{3}/);
+    if (m) return `Radeon RX ${m[1]}000`;
+    return r.gpu_vendor || 'other';
   };
   const month = Date.now() - 30 * 86400000;
   return {
@@ -114,7 +127,11 @@ async function stats(env) {
     gpus: top(r => r.gpu, list => ({ vram_gb: Math.round(mean(list, 'vram_mb') / 1024), rebar_percent: Math.round(list.filter(r => r.rebar_d3d12 === true).length / list.length * 100), ...fps(list) })),
     fps: fps(rows),
     fps_presets: top(r => measured([r]).length ? r.fps_preset : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
-    cpus: top(r => r.cpu, list => ({ threads: mean(list, 'cpu_threads') })),
+    cpus: top(r => r.cpu, list => ({ threads: mean(list, 'cpu_threads'), ...fps(list) })),
+    // FPS by card series, by the frame generation played with, and by CPU thread count (PCs that measured a game).
+    fps_series: top(r => measured([r]).length ? series(r) : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
+    fps_framegen: top(r => measured([r]).length ? (r.fps_framegen || null) : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
+    fps_threads: top(r => measured([r]).length ? `${r.cpu_threads} threads` : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
     ram_gb: top(r => String(r.ram_gb)),
     windows: top(r => { const m = (r.os || '').match(/Windows (10|11)/); return m ? 'Windows ' + m[1] : 'other'; }),
   };
@@ -126,7 +143,8 @@ async function stats(env) {
 // (game or launcher); the body is the zip itself, at most MAX_REPORT bytes (a D1 row holds 2 MB).
 const MAX_REPORT = 1800 * 1024;
 const REPORTS_PER_HOUR = 5;
-const MAX_SESSION = 400 * 1024;
+// A game's log with up to three small pictures of its problem marks (from 0.3.52).
+const MAX_SESSION = 1000 * 1024;
 const SESSIONS_PER_HOUR = 12;
 
 async function report(request, env) {

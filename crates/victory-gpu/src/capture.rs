@@ -164,15 +164,40 @@ pub(crate) fn frame_drew(frame: u64, drawn: u64) {
     }
 }
 
-/// Whether frame `n` is saved.
+/// The folder of the pictures a player's problem marks take (`VICTORY_MARK_SHOTS`, the launcher's
+/// `photos`): the frame after a mark is saved there as `<name>.png` (half size), for the reports.
+fn mark_folder() -> Option<&'static PathBuf> {
+    static FOLDER: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    FOLDER.get_or_init(|| std::env::var_os("VICTORY_MARK_SHOTS").map(PathBuf::from)).as_ref()
+}
+
+/// The name the next presented frame is saved under in [`mark_folder`], once (host/marks.rs).
+static SNAP: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Asks for the next presented frame as `<name>.png` in the marks' folder.
+pub(crate) fn snap(name: String) {
+    if mark_folder().is_some() {
+        *SNAP.lock().unwrap_or_else(|e| e.into_inner()) = Some(name);
+    }
+}
+
+fn snap_pending() -> bool {
+    SNAP.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
+/// Whether frame `n` is saved (to the capture folder, or as a mark's picture).
 pub(crate) fn wanted(n: u64) -> bool {
+    snap_pending() || captured(n)
+}
+
+/// Whether frame `n` goes to the capture folder.
+fn captured(n: u64) -> bool {
     // Before the world, with `VICTORY_CAPTURE_WORLD`: every 16th frame too
-    // (small pictures of menus, loading screens and title cards).
-    let before_world = world_on() && n.is_multiple_of(16) && WORLD.load(std::sync::atomic::Ordering::Relaxed) == u64::MAX;
-    // In the world: every 8th frame's picture, a timeline of the opening
-    // cutscene (its shots do not fall on the same frame numbers from run to
-    // run, so single frames cannot be compared between runs).
+    // (small pictures of menus, loading screens and title cards). In the world:
+    // every 8th frame's picture, a timeline of the opening cutscene (its shots
+    // do not fall on the same frame numbers from run to run).
     let first = WORLD.load(std::sync::atomic::Ordering::Relaxed);
+    let before_world = world_on() && n.is_multiple_of(16) && first == u64::MAX;
     let in_world = world_on() && first != u64::MAX && n > first && (n - first).is_multiple_of(8);
     folder().is_some() && (n.is_power_of_two() || listed(n) || before_world || in_world || every(n))
 }
@@ -203,14 +228,25 @@ fn every(n: u64) -> bool {
     false
 }
 
-/// Saves 8-bit RGBA or BGRA rows (`pitch` bytes apart) as frame `n`.
+/// Saves 8-bit RGBA or BGRA rows (`pitch` bytes apart) as frame `n` (and as a mark's picture, if one was asked).
 pub(crate) fn save(n: u64, width: u32, height: u32, pitch: usize, bgra: bool, rows: &[u8]) {
-    save_as(&format!("frame-{n}"), width, height, pitch, bgra, rows);
+    if let (Some(name), Some(marks)) = (SNAP.lock().unwrap_or_else(|e| e.into_inner()).take(), mark_folder()) {
+        save_in(marks, &name, width, height, pitch, bgra, rows);
+    }
+    if let (true, Some(folder)) = (captured(n), folder()) {
+        save_in(folder, &format!("frame-{n}"), width, height, pitch, bgra, rows);
+    }
 }
 
-/// Saves 8-bit RGBA or BGRA rows as `<name>.png`, at half size.
+/// Saves 8-bit RGBA or BGRA rows as `<name>.png`, at half size, in the capture folder.
 fn save_as(name: &str, width: u32, height: u32, pitch: usize, bgra: bool, rows: &[u8]) {
-    let Some(folder) = folder() else { return };
+    if let Some(folder) = folder() {
+        save_in(folder, name, width, height, pitch, bgra, rows);
+    }
+}
+
+/// Saves 8-bit RGBA or BGRA rows as `<name>.png` in `folder`, at half size.
+fn save_in(folder: &std::path::Path, name: &str, width: u32, height: u32, pitch: usize, bgra: bool, rows: &[u8]) {
     let (w, h) = ((width / 2).max(1), (height / 2).max(1));
     // Filter byte 0 per row, then RGB of every other pixel of every other row.
     let mut raw = Vec::with_capacity((w as usize * 3 + 1) * h as usize);

@@ -102,12 +102,20 @@ def read(path, row):
     pm = re.search(r"Hitches: (\d+) (?:frames in \d+ )?lines \(the longest (\d+) ms\)\s+FPS drops: (\d+)", s)
     r["hitches"], r["longest_hitch"], r["drops"] = (int(pm.group(1)), int(pm.group(2)), int(pm.group(3))) if pm else (
         sum(int(n) for n in re.findall(r"HITCH at [\d.]+ min: (\d+) frames", log)), 0, len(re.findall(r"FPS DROP at ", log)))
-    # Frame rate in play: the engine's 5-second lines after the first 90 s.
+    # Frame rate in play: the summary's line (from 0.3.52, read by the launcher from the whole log), else the
+    # engine's 5-second lines in the log sent (only its end: no 90 s left out when it does not start the game).
+    sf = re.search(r"FPS in play: median ([\d.]+), slowest 5% ([\d.]+).*?CPU preparing ([\d.]+) ms, GPU ([\d.]+) ms", s)
+    fg = field(s, r"VICTORY_PANEL_FRAMEGEN=(.+)") or ("VIctory " + (field(s, r"VICTORY_VI_FRAMEGEN_X=(\d+)") or "2") + "X" if "VICTORY_VI_FRAMEGEN=" in s else "off")
+    r["framegen"] = fg.strip() or "off"
     lines = FPS.findall(log)
-    if lines:
+    if sf:
+        r["fps"], r["fps_low"], r["prep"], r["gpu_ms"] = (float(x) for x in sf.groups())
+        r["dropped"] = None
+    elif lines:
         from datetime import datetime
         t0 = datetime.fromisoformat(lines[0][0][:19])
-        late = [l for l in lines if (datetime.fromisoformat(l[0][:19]) - t0).total_seconds() >= 90]
+        whole = "victory_gpu::host" in log[:20000] and "mapped at" in log[:20000]
+        late = [l for l in lines if not whole or (datetime.fromisoformat(l[0][:19]) - t0).total_seconds() >= 90]
         # In play: 1,500 draws a frame or more (the menus draw a few hundred at the title's 30 fps).
         world = [l for l in late if int(l[3]) >= 1500]
         fps = [float(l[1]) for l in world if float(l[1]) > 0.5]
@@ -166,6 +174,11 @@ def summary(rs):
     table("By launcher version", by(lambda r: r["launcher"]), out)
     table("By engine and card maker", by(lambda r: f"{r['engine']} · {r['vendor']}"), out)
     table("By preset", by(lambda r: r["preset"]), out)
+    def series(r):
+        m = re.search(r"(RTX|GTX)\s*(\d{2})\d{2}", r.get("gpu") or "")
+        return f"{m.group(1)} {m.group(2)}" if m else ("Radeon" if r.get("vendor") == "AMD" else r.get("vendor") or "other")
+    table("By card series", by(series), out)
+    table("By frame generation", by(lambda r: r.get("framegen") or "off"), out)
     out.append("\n### Why games ended\n\n| cause | games | players | cards |\n|---|---|---|---|")
     causes = collections.defaultdict(list)
     for r in rs:

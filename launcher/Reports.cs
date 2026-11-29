@@ -1,12 +1,13 @@
-// Julia's Launcher: "Send errors". The player picks launcher errors or game errors, ticks what happened
-// and writes a line; the launcher puts the right files in a zip on the Desktop (user name taken out of
-// every path), opens the folder and offers the ways to send it: straight to edupode (a compact copy of the
-// package to the Cloudflare Worker, POST /v1/report, which only takes it in), a GitHub issue opened in the
-// browser already filled in, or the Discord channel. Nothing is sent unless the player presses a button.
+// Julia's Launcher: "Report a problem", one window: where (game or launcher), what happened (ticks), up to
+// three pictures (the last problem marks' taken in the game, a file, or the launcher itself), a line in the
+// player's words, and Send. The launcher puts the right files in a zip on the Desktop (user name taken out
+// of every path) and sends a compact copy to the Cloudflare Worker (POST /v1/report), which only takes it
+// in; with the box ticked a public GitHub issue gets the summary too. Nothing is sent before Send.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -21,32 +22,34 @@ namespace VIctoryLauncher
     {
         void ReportErrors()
         {
-            var f = new Form { Text = L("Send errors", "Enviar erros"), ClientSize = new Size(640, 560), BackColor = Theme.Back, ForeColor = Theme.Text,
+            var f = new Form { Text = L("Report a problem", "Reportar um problema", "Signaler un problème"), ClientSize = new Size(640, 700), BackColor = Theme.Back, ForeColor = Theme.Text,
                 Font = Theme.Ui(9.75f), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, Icon = Icon };
             const int X = 20, W = 600;
-            int y = 16;
-            f.Controls.Add(new Heading(L("What kind of problem?", "Que tipo de problema?")) { Location = new Point(X, y), Width = W });
-            y += 32;
-            var launcherKind = new OptionCard { Text = L("Launcher errors", "Erros do launcher"), Line = L("The launcher closes, a button does nothing, Setup or an update fails", "O launcher fecha, um botao nao faz nada, o Preparar ou um update falha"), Location = new Point(X, y), Size = new Size(W, 58) };
-            y += 64;
-            var gameKind = new OptionCard { Text = L("Game errors", "Erros do jogo"), Line = L("The game closes or freezes, black squares, shaders, low FPS", "O jogo fecha ou congela, quadrados pretos, shaders, FPS baixos"), Location = new Point(X, y), Size = new Size(W, 58), Checked = true };
+            int y = 14;
+            // What happens, said once at the top.
+            f.Controls.Add(Small(L("One click sends edupode your game's logs, your settings and up to 3 pictures, so the problem can be fixed. Your Windows user name is taken out. Nothing is sent before you press Send.",
+                                   "Um clique envia ao edupode os logs do jogo, as tuas definicoes e ate 3 fotos, para o problema poder ser corrigido. O teu nome de utilizador do Windows e retirado. Nada e enviado antes de carregares em Enviar.",
+                                   "Un clic envoie à edupode les logs du jeu, tes réglages et jusqu'à 3 images, pour corriger le problème. Ton nom d'utilisateur Windows est retiré. Rien n'est envoyé avant Envoyer."), X, y, W));
+            y += 46;
+            f.Controls.Add(new Heading(L("1. Where is the problem?", "1. Onde esta o problema?", "1. Où est le problème ?")) { Location = new Point(X, y), Width = W });
+            y += 30;
+            var gameKind = new OptionCard { Text = L("In the game", "No jogo", "Dans le jeu"), Line = L("Closes, freezes, low FPS, black squares", "Fecha, congela, FPS baixos, quadrados pretos", "Ferme, gèle, FPS bas, carrés noirs"), Location = new Point(X, y), Size = new Size(296, 58), Checked = true };
+            var launcherKind = new OptionCard { Text = L("In the launcher", "No launcher", "Dans le lanceur"), Line = L("A button, Setup or an update fails", "Um botao, o Preparar ou um update falha", "Un bouton, la préparation ou une mise à jour échoue"), Location = new Point(X + 304, y), Size = new Size(296, 58) };
             launcherKind.CheckedChanged += (s, e) => { if (launcherKind.Checked) gameKind.Checked = false; else if (!gameKind.Checked) launcherKind.Checked = true; };
             gameKind.CheckedChanged += (s, e) => { if (gameKind.Checked) launcherKind.Checked = false; else if (!launcherKind.Checked) gameKind.Checked = true; };
             f.Controls.Add(launcherKind); f.Controls.Add(gameKind);
-            y += 70;
-            f.Controls.Add(new Heading(L("What happened? (tick any)", "O que aconteceu? (marca o que for)")) { Location = new Point(X, y), Width = W });
+            y += 68;
+            f.Controls.Add(new Heading(L("2. What happened? (tick any)", "2. O que aconteceu? (marca o que for)", "2. Que s'est-il passé ? (coche)")) { Location = new Point(X, y), Width = W });
             y += 30;
             string[] picks = {
-                L("My shader is not rendering properly", "Os shaders nao aparecem bem"),
-                L("Virtual memory not turning on", "A memoria virtual nao liga"),
-                L("Resizable BAR shows off but it is on", "O Resizable BAR aparece desligado mas esta ligado"),
-                L("The game closes or crashes", "O jogo fecha ou crasha"),
-                L("PLAY does nothing / stays grey", "O JOGAR nao faz nada / fica cinzento"),
-                L("Preparing shaders fails", "Preparar os shaders falha"),
-                L("Low FPS or stutter", "FPS baixos ou engasgos"),
-                L("Black squares or wrong colours", "Quadrados pretos ou cores erradas"),
-                L("Frame generation test (how it ran)", "Teste da geracao de frames (como correu)"),
-                L("AMD card: tried the edupode engine", "Placa AMD: experimentei o motor edupode"),
+                L("The game closes or crashes", "O jogo fecha ou crasha", "Le jeu se ferme ou plante"),
+                L("Low FPS or stutter", "FPS baixos ou engasgos", "FPS bas ou saccades"),
+                L("Black squares or wrong colours", "Quadrados pretos ou cores erradas", "Carrés noirs ou mauvaises couleurs"),
+                L("Textures missing or blurry", "Texturas em falta ou desfocadas", "Textures manquantes ou floues"),
+                L("PLAY does nothing / stays grey", "O JOGAR nao faz nada / fica cinzento", "JOUER ne fait rien"),
+                L("Preparing shaders fails", "Preparar os shaders falha", "La préparation des shaders échoue"),
+                L("Frame generation looks wrong", "A geracao de frames fica mal", "La génération d'images est mauvaise"),
+                L("Something else", "Outra coisa", "Autre chose"),
             };
             var boxes = new List<Toggle>();
             for (int i = 0; i < picks.Length; i++)
@@ -54,55 +57,93 @@ namespace VIctoryLauncher
                 var t = new Toggle { Text = picks[i], Location = new Point(X + (i % 2) * 300, y + (i / 2) * 30), Width = 296 };
                 boxes.Add(t); f.Controls.Add(t);
             }
-            y += (picks.Length + 1) / 2 * 30 + 8;
-            f.Controls.Add(Small(L("In your words (what you did, what you saw):", "Por palavras tuas (o que fizeste, o que viste):"), X, y, W));
-            y += 22;
-            var words = new TextBox { Location = new Point(X, y), Size = new Size(W, 70), Multiline = true, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Ui(9.5f) };
+            y += (picks.Length + 1) / 2 * 30 + 6;
+            // Pictures: the last problem marks' (Numpad/Alt + 1-9 in the game) are picked already; more from a file or of the launcher.
+            f.Controls.Add(new Heading(L("3. Pictures (up to 3)", "3. Fotos (ate 3)", "3. Images (jusqu'à 3)")) { Location = new Point(X, y), Width = W });
+            y += 26;
+            f.Controls.Add(Small(L("In the game, press Numpad 1-9 (or Alt + 1-9) when you see the problem: a picture is taken and shows up here.",
+                                   "No jogo, carrega no Numpad 1-9 (ou Alt + 1-9) quando vires o problema: e tirada uma foto que aparece aqui.",
+                                   "Dans le jeu, appuie sur Pavé num. 1-9 (ou Alt + 1-9) quand tu vois le problème : une image est prise et apparaît ici."), X, y, W));
+            y += 24;
+            var photos = MarkPhotos(DateTime.Now.AddDays(-1), DateTime.Now, 3);
+            var slots = new List<PictureBox>();
+            Action showPhotos = null;
+            for (int i = 0; i < 3; i++)
+            {
+                var pb = new PictureBox { Location = new Point(X + i * 204, y), Size = new Size(192, 108), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Theme.Card, Cursor = Cursors.Hand };
+                int at = i;
+                pb.Click += (s, e) => { if (at < photos.Count) { photos.RemoveAt(at); showPhotos(); } };
+                slots.Add(pb); f.Controls.Add(pb);
+            }
+            showPhotos = () => {
+                for (int i = 0; i < 3; i++)
+                {
+                    var old = slots[i].Image; slots[i].Image = null; if (old != null) old.Dispose();
+                    if (i < photos.Count) { try { using (var img = Image.FromFile(photos[i])) slots[i].Image = new Bitmap(img); } catch (Exception) { } }
+                }
+            };
+            showPhotos();
+            y += 114;
+            var addFile = new Pill { Text = L("Add a picture...", "Juntar uma foto...", "Ajouter une image..."), Location = new Point(X, y), Size = new Size(170, 32) };
+            var addLauncher = new Pill { Text = L("Picture of the launcher", "Foto do launcher", "Image du lanceur"), Location = new Point(X + 180, y), Size = new Size(190, 32) };
+            f.Controls.Add(Small(L("Click a picture to take it out.", "Clica numa foto para a tirar.", "Clique une image pour la retirer."), X + 380, y + 7, 220));
+            addFile.Click += (s, e) => {
+                if (photos.Count >= 3) { photos.RemoveAt(0); }
+                using (var d = new OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.bmp", Title = L("A picture of the problem", "Uma foto do problema", "Une image du problème") })
+                    if (d.ShowDialog(f) == DialogResult.OK) { photos.Add(d.FileName); showPhotos(); }
+            };
+            addLauncher.Click += (s, e) => {
+                try
+                {
+                    if (photos.Count >= 3) photos.RemoveAt(0);
+                    var shot = Path.Combine(PhotosDir(), "launcher-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
+                    using (var bmp = new Bitmap(Width, Height)) { DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height)); bmp.Save(shot, ImageFormat.Png); }
+                    photos.Add(shot); showPhotos();
+                }
+                catch (Exception) { }
+            };
+            f.Controls.Add(addFile); f.Controls.Add(addLauncher);
+            y += 44;
+            f.Controls.Add(new Heading(L("4. In your words (optional)", "4. Por palavras tuas (opcional)", "4. Avec tes mots (facultatif)")) { Location = new Point(X, y), Width = W });
+            y += 28;
+            var words = new TextBox { Location = new Point(X, y), Size = new Size(W, 60), Multiline = true, BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Ui(9.5f) };
             f.Controls.Add(words);
-            y += 82;
-            var make = new Pill { Main = true, Text = L("Make the package", "Criar o pacote"), Location = new Point(X + W - 200, y), Size = new Size(200, 40) };
-            var cancel = new Pill { Text = L("Cancel", "Cancelar"), Location = new Point(X + W - 330, y + 3), Size = new Size(120, 34) };
+            y += 70;
+            var open = new Toggle { Text = L("Also post it on GitHub (public: the summary only, no logs or pictures)", "Publicar tambem no GitHub (publico: so o resumo, sem logs nem fotos)", "Publier aussi sur GitHub (public : le résumé seulement)"), Location = new Point(X, y), Width = W };
+            f.Controls.Add(open);
+            y += 36;
+            var send = new Pill { Main = true, Text = L("Send", "Enviar", "Envoyer"), Location = new Point(X + W - 180, y), Size = new Size(180, 42) };
+            var cancel = new Pill { Text = L("Cancel", "Cancelar", "Annuler"), Location = new Point(X + W - 310, y + 4), Size = new Size(120, 34) };
             cancel.Click += (s, e) => f.Close();
-            make.Click += (s, e) => {
-                make.Enabled = false; make.Text = L("Collecting...", "A juntar...");
-                bool game = gameKind.Checked;
+            f.FormClosed += (s, e) => { foreach (var pb in slots) if (pb.Image != null) pb.Image.Dispose(); };
+            send.Click += (s, e) => {
+                send.Enabled = false; send.Text = L("Sending...", "A enviar...", "Envoi...");
+                bool game = gameKind.Checked, pub = open.Checked;
                 var ticked = boxes.Where(b => b.Checked).Select(b => b.Text).ToList();
                 var said = words.Text.Trim();
+                var pics = photos.ToList();
                 new Thread(() => {
                     string zip = null, summary = null, error = null;
-                    try { zip = MakeReport(game, ticked, said, out summary); }
+                    try { zip = MakeReport(game, ticked, said, pics, out summary); }
                     catch (Exception ex) { error = ex.Message; }
                     try
                     {
                         BeginInvoke(new Action(() => {
                             try { if (!f.IsDisposed) f.Close(); } catch (Exception) { }
-                            if (zip == null) { MessageBox.Show(this, L("The package could not be made: ", "Nao deu para criar o pacote: ") + error, "Julia's Launcher"); return; }
-                            try { Clipboard.SetText(summary); } catch (Exception) { }
-                            try { Process.Start("explorer.exe", "/select,\"" + zip + "\""); } catch (Exception) { }
-                            var body = string.Format(L("Done: {0} is on your Desktop.\r\n\r\n" +
-                                                       "•  Send: one click, no account needed. The logs (the end of each one, settings; your user name taken out) go to the developers' private report box, and a public bug report opens on GitHub (felicienradio/cold-project-vi) with the summary only: your PC's parts, versions, preset, settings and what you ticked and wrote. You can follow it there.\r\n" +
-                                                       "•  Send privately: the same, without the public GitHub report.",
-                                                       "Feito: {0} esta no Ambiente de trabalho.\r\n\r\n" +
-                                                       "•  Enviar: um clique, sem conta. Os logs (o fim de cada um, definicoes; sem o teu nome de utilizador) vao para a caixa privada de relatorios dos programadores, e abre-se um relatorio publico no GitHub (felicienradio/cold-project-vi) so com o resumo: as pecas do PC, versoes, predefinicao, definicoes e o que marcaste e escreveste. Podes acompanha-lo la.\r\n" +
-                                                       "•  Enviar em privado: o mesmo, sem o relatorio publico no GitHub.",
-                                                       "Terminé : {0} est sur ton Bureau.\r\n\r\n" +
-                                                       "•  Envoyer : un clic, sans compte. Les logs (la fin de chacun, les réglages ; sans ton nom d'utilisateur) partent dans la boîte à rapports privée des développeurs, et un rapport de bug public s'ouvre sur GitHub (felicienradio/cold-project-vi) avec seulement le résumé : les composants de ton PC, les versions, le préréglage, les réglages et ce que tu as coché et écrit. Tu pourras le suivre là-bas.\r\n" +
-                                                       "•  Envoyer en privé : la même chose, sans le rapport public sur GitHub."), Path.GetFileName(zip));
-                            var answer = Notice(L("Send the report", "Enviar o relatorio"), body, L("Send", "Enviar", "Envoyer"), L("Send privately", "Enviar em privado", "Envoyer en privé"));
-                            if (answer == 1) SendReport(zip, game, true);
-                            if (answer == 2) SendReport(zip, game, false);
+                            if (zip == null) { MessageBox.Show(this, L("The report could not be made: ", "Nao deu para criar o relatorio: ", "Le rapport n'a pas pu être fait : ") + error, "Julia's Launcher"); return; }
+                            SendReport(zip, game, pub);
                         }));
                     }
                     catch (Exception) { }
                 }) { IsBackground = true }.Start();
             };
-            f.Controls.Add(make); f.Controls.Add(cancel);
-            f.ClientSize = new Size(640, y + 60);
+            f.Controls.Add(send); f.Controls.Add(cancel);
+            f.ClientSize = new Size(640, y + 58);
             f.ShowDialog(this);
         }
 
         // The package: a folder and its zip on the Desktop. Returns the zip's path.
-        string MakeReport(bool game, List<string> ticked, string said, out string summary)
+        string MakeReport(bool game, List<string> ticked, string said, List<string> photos, out string summary)
         {
             var h = hw ?? ReadHardware();
             var stamp = DateTime.Now.ToString("yyyyMMdd-HHmm");
@@ -156,6 +197,13 @@ namespace VIctoryLauncher
                 catch (Exception) { }
                 File.WriteAllText(Path.Combine(dir, "game-folder.txt"), listing);
                 if (OwnVictoryExe != null) File.WriteAllText(Path.Combine(dir, "victory-gpu.txt"), Scrub(RunCapture(OwnVictoryExe, "gpu")));
+            }
+            // The pictures the player kept (problem marks, files, the launcher), small JPEGs.
+            int k = 0;
+            foreach (var p in photos ?? new List<string>())
+            {
+                var jpg = PhotoJpeg(p);
+                if (jpg != null) File.WriteAllBytes(Path.Combine(dir, "photo-" + (++k) + ".jpg"), jpg);
             }
             var zip = dir + ".zip";
             if (File.Exists(zip)) File.Delete(zip);
