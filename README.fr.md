@@ -162,6 +162,9 @@ de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC pr
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
 
+**0.3.49 :** la défragmentation des décalques et le heat haze de nouveau coupés (plus de FPS, sans traînées derrière les
+personnages), le plantage au démarrage des Radeon RX 9000 corrigé, DLSS Frame Generation automatique sur RTX 20/30, VIctory 4X sur GTX, VIctory 2X-10X dans la page Jouer, la fenêtre nommée « Revamped Julias - VIctory by edupode ».
+
 **0.3.48 :** les shaders de ray tracing de nouveau sautés pour les lanceurs sans dossier scripts (un tiers des joueurs : 10,7
 -> 15,9 FPS), le RAY TRACING du F1 seulement s'il est choisi à nouveau, génération d'images VIctory 2X-10X sur toute carte,
 le jeu trouvé à plus d'endroits, vieux pilote signalé, Lossless Scaling lancé avec le jeu pour ses propriétaires.

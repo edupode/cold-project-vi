@@ -207,8 +207,13 @@ namespace VIctoryLauncher
         // Which frame generation this PC gets: NVIDIA Smooth Motion (RTX 40/50), NVSmooth30 (RTX 30,
         // when the release brought it), else VIctory's own (VICTORY_VI_FRAMEGEN, any card; this
         // repository's engine only, the AMD engine does not have it yet).
-        bool NvSmoothHere { get { return rtx30 && File.Exists(NvSmoothDll) && (FgChoice == "auto" || FgChoice == "nvsmooth30"); } }
-        bool OwnFrameGen { get { return !rtxFrameGen && !NvSmoothHere && !UseAmdEngine && !AfmfHere && (FgChoice == "auto" || FgChoice == "vi"); } }
+        // (Picked by hand only since 0.3.49: Automatic on an RTX 20/30 is DLSS Frame Generation, DlssFgHere.)
+        bool NvSmoothHere { get { return rtx30 && File.Exists(NvSmoothDll) && FgChoice == "nvsmooth30"; } }
+        // A GTX (NVIDIA without RTX: no DLSS, no driver frame generation): VIctory's own at 4X is its automatic one, with
+        // the switch (off until turned on: more games ended with it on GTX cards), from 0.3.49 (4X: 17.6 FPS rendered, 70.4 shown, clean, on an RTX).
+        bool GtxCard { get { return hasNvidia && !anyRtx && !integratedOnly; } }
+        bool AutoViFg { get { return OwnFrameGen && GtxCard && FgChoice == "auto"; } }
+        bool OwnFrameGen { get { return !rtxFrameGen && !NvSmoothHere && !DlssFgHere && !UseAmdEngine && !AfmfHere && (FgChoice == "auto" || FgChoice == "vi"); } }
         // AMD Fluid Motion Frames (the Radeon driver's, AmdFluidMotion.cs): Automatic on a Radeon from 0.3.38, in place of
         // VIctory 2X, which stays a choice. In the reports of 29/11/2026 6 of 13 Radeon games with VIctory 2X ended with the
         // card removed (RX 6700 XT, 1-5 FPS while shaders were still made), 19 of 90 without it. Either engine.
@@ -216,7 +221,11 @@ namespace VIctoryLauncher
         // The NVIDIA fork's frame generation, in this repository's engine (`victory run` with the switches
         // `victory play` sets: VendorFrameGen): DLSS Frame Generation on an RTX (RTX 20/30 through MFG Unlocker),
         // AMD FSR 3 on any card of its own memory.
-        bool DlssFgHere { get { return FgChoice == "dlss" && anyRtx && !UseAmdEngine; } }
+        // Automatic on an RTX 20/30 too, from 0.3.49 (through MFG Unlocker): in the reports of 29/11/2026, RTX 30 games with it
+        // ended badly 0.91 times an hour of play (30.7 hours, 29 players), without frame generation 1.73, with NVSmooth30 2.10.
+        bool DlssFgHere { get { return (FgChoice == "dlss" || (FgChoice == "auto" && olderRtx)) && anyRtx && !UseAmdEngine; } }
+        // DLSS Frame Generation as the automatic choice of an RTX 20/30 (on by itself with the automatic settings).
+        bool AutoDlssFg { get { return DlssFgHere && olderRtx && FgChoice == "auto"; } }
         // FSR 3 only with DLSS upscaling (an RTX): without it the game's own FidelityFX check stopped the game
         // (VIctory-NVIDIA #331, #459; their c1cbdc9 makes it ready only with DLSS on).
         bool FsrFgHere { get { return FgChoice == "fsr" && anyRtx && !UseAmdEngine && !integratedOnly; } }
@@ -225,6 +234,10 @@ namespace VIctoryLauncher
         // (NVIDIA Smooth Motion, RTX 40/50), nvsmooth30 (RTX 30, experimental) or vi (VIctory's own, any card,
         // experimental), dlss (DLSS Frame Generation, RTX) or fsr (AMD FSR 3), the last two the NVIDIA fork's. A choice the
         // card cannot have falls to none (the box only lists what it can).
+        // The multiplier VIctory's own frame generation runs at when chosen on Play (2 to 10, 2 when never chosen).
+        int ViX { get { int x; return int.TryParse(ReadSetting("fg_vi_x"), out x) && x >= 2 && x <= 10 ? x : 2; } }
+        // The Play list's key for the choice: VIctory's carries its multiplier ("vi4").
+        string FgKey { get { return FgChoice == "vi" ? "vi" + ViX : FgChoice; } }
         string FgChoice { get { var v = ReadSetting("fg_engine"); return v == "smooth" || v == "nvsmooth30" || v == "vi" || v == "dlss" || v == "fsr" || v == "afmf" ? v : "auto"; } }
 
         ComboBox fgBox;
@@ -245,8 +258,11 @@ namespace VIctoryLauncher
                 add("fsr", L("AMD FSR 3 (with DLSS upscaling, experimental)", "AMD FSR 3 (com o upscaling DLSS, experimental)", "AMD FSR 3 (avec l'upscaling DLSS, expérimental)"));
             if (rtx30 && File.Exists(NvSmoothDll)) add("nvsmooth30", L("NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, experimental)", "NVSmooth30 (RTX 30, expérimental)"));
             if (hasRadeon && !hasNvidia) add("afmf", L("AMD Fluid Motion Frames (Radeon RX 6000+, the driver's)", "AMD Fluid Motion Frames (Radeon RX 6000+, do driver)", "AMD Fluid Motion Frames (Radeon RX 6000+, du pilote)"));
-            if (!UseAmdEngine && !integratedOnly) add("vi", L("VIctory 2X (any card, experimental)", "VIctory 2X (qualquer placa, experimental)", "VIctory 2X (toute carte, expérimental)"));
-            var i = fgKeys.IndexOf(FgChoice);
+            // VIctory 2X to 10X, each its own choice (from 0.3.49; before, only 2X here and the rest in F1).
+            if (!UseAmdEngine && !integratedOnly)
+                foreach (var n in new[] { 2, 4, 6, 8, 10 })
+                    add("vi" + n, string.Format(L("VIctory {0}X (any card, experimental)", "VIctory {0}X (qualquer placa, experimental)", "VIctory {0}X (toute carte, expérimental)"), n));
+            var i = fgKeys.IndexOf(FgKey);
             fgBox.SelectedIndex = i < 0 ? 0 : i;
         }
 
@@ -254,10 +270,13 @@ namespace VIctoryLauncher
         {
             if (fgBox == null || fgBox.SelectedIndex < 0 || fgBox.SelectedIndex >= fgKeys.Count) return;
             var key = fgKeys[fgBox.SelectedIndex];
-            if (key == FgChoice) return;
-            if (!AcceptVendorFrameGen(key)) { var back = fgKeys.IndexOf(FgChoice); fgBox.SelectedIndex = back < 0 ? 0 : back; return; }
+            if (key == FgKey) return;
+            string viX = null;
+            if (key.StartsWith("vi") && key.Length > 2) { viX = key.Substring(2); key = "vi"; }
+            if (!AcceptVendorFrameGen(key)) { var back = fgKeys.IndexOf(FgKey); fgBox.SelectedIndex = back < 0 ? 0 : back; return; }
             ManualChoice();
             WriteSetting("fg_engine", key);
+            if (viX != null) WriteSetting("fg_vi_x", viX);
             rtxFrameGen = canSmooth && (key == "auto" || key == "smooth");
             UpdateFgCard();
             UpdateBanner(); Refresh2();
@@ -278,7 +297,7 @@ namespace VIctoryLauncher
         // The frame generation card's title: tested (NVIDIA Smooth Motion on an RTX 40/50) or experimental (the rest).
         string FgTitle()
         {
-            return (rtxFrameGen ? "★ " : "◇ ") + L("Frame generation", "Geracao de frames", "Génération d'images");
+            return (rtxFrameGen || AutoDlssFg ? "★ " : "◇ ") + L("Frame generation", "Geracao de frames", "Génération d'images");
         }
 
         void UpdateFgCard()
@@ -299,6 +318,7 @@ namespace VIctoryLauncher
                                             : L("DLSS Frame Generation 2X, with DLSS upscaling", "DLSS Frame Generation 2X, com o upscaling DLSS", "DLSS Frame Generation 2X, avec l'upscaling DLSS");
             if (FsrFgHere) return L("AMD FSR 3 frame generation 2X", "Geracao de frames AMD FSR 3 2X", "Génération d'images AMD FSR 3 2X");
             if (AfmfHere) return L("AMD Fluid Motion Frames: the Radeon driver's, about twice the FPS shown (on for every game while on)", "AMD Fluid Motion Frames: do driver Radeon, cerca do dobro dos FPS mostrados (ligado para todos os jogos enquanto ligado)", "AMD Fluid Motion Frames : celle du pilote Radeon, environ deux fois les FPS affichés (pour tous les jeux tant qu'activé)");
+            if (AutoViFg) return L("VIctory 4X: three frames between each two of the game's (GTX, automatic, experimental; F1 changes 2X-10X)", "VIctory 4X: tres frames entre cada dois do jogo (GTX, automatico, experimental; o F1 muda 2X-10X)", "VIctory 4X : trois images entre chaque deux du jeu (GTX, automatique, expérimental ; F1 change 2X-10X)");
             if (OwnFrameGen) return L("VI frame generation: any card, a frame between each two (experimental)", "Geracao de frames VI: qualquer placa, um frame entre cada dois (experimental)");
             return L("Not in the AMD engine yet (pick the edupode engine on Hardware & ID to try it)", "Ainda nao no motor AMD (escolhe o motor edupode em Hardware e ID para experimentar)");
         }
@@ -502,7 +522,18 @@ namespace VIctoryLauncher
             };
             if (VendorUpscaling && !get("get-dlss", L("NVIDIA's DLSS files", "os ficheiros DLSS da NVIDIA", "les fichiers DLSS de NVIDIA"), () => HasStreamline)) return;
             if (FsrFgHere) get("get-fsr", L("AMD's FSR 3 files", "os ficheiros FSR 3 da AMD", "les fichiers FSR 3 d'AMD"), () => HasFsr);
-            if (DlssFgHere && olderRtx) get("get-mfg", "MFG Unlocker", () => File.Exists(MfgDll));
+            if (DlssFgHere && olderRtx)
+            {
+                // Said once where these come from when no one picked them by hand (the automatic choice of an RTX 20/30).
+                if (AutoDlssFg && !File.Exists(MfgDll) && ReadSetting("fg_auto_said") != "1")
+                {
+                    WriteSetting("fg_auto_said", "1");
+                    Log(L("Automatic frame generation on this RTX 20/30: DLSS Frame Generation, with NVIDIA's DLSS files (github.com/NVIDIA-RTX/Streamline, NVIDIA's licence) and MFG Unlocker, someone else's mod that unlocks it on RTX 20/30 (github.com/dashdogy/MFG-Unlocker, MIT). Turn it off with the Frame generation switch, or pick another on the Play page.",
+                          "Geracao de frames automatica nesta RTX 20/30: DLSS Frame Generation, com os ficheiros DLSS da NVIDIA (github.com/NVIDIA-RTX/Streamline, licenca da NVIDIA) e o MFG Unlocker, um mod de outra pessoa que a desbloqueia nas RTX 20/30 (github.com/dashdogy/MFG-Unlocker, MIT). Desliga-a no botao Geracao de frames, ou escolhe outra na pagina Jogar.",
+                          "Génération d'images automatique sur cette RTX 20/30 : DLSS Frame Generation, avec les fichiers DLSS de NVIDIA (github.com/NVIDIA-RTX/Streamline, licence NVIDIA) et MFG Unlocker, le mod de quelqu'un d'autre qui la débloque sur RTX 20/30 (github.com/dashdogy/MFG-Unlocker, MIT). Désactive-la avec l'interrupteur Génération d'images, ou choisis-en une autre sur la page Jouer."));
+                }
+                get("get-mfg", "MFG Unlocker", () => File.Exists(MfgDll));
+            }
         }
 
         // ---------------------------------------------------------------- hardware, ID and the report

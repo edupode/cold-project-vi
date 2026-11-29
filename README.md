@@ -183,6 +183,9 @@ fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card,
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
 
+**0.3.49:** the decal defrag and heat haze left out again (more FPS, no smears behind characters), the Radeon RX 9000
+start crash fixed (a shader AMD's compiler fails on is skipped), DLSS Frame Generation automatic on RTX 20/30, VIctory 4X on GTX, VIctory 2X-10X on the Play page, the window called "Revamped Julias - VIctory by edupode".
+
 **0.3.48:** the ray tracing shaders skipped again for launchers without their scripts folder (a third of the players: 10.7 ->
 15.9 FPS), F1's RAY TRACING only when chosen again, VIctory frame generation 2X-10X on any card, the game found in more
 places, an old graphics driver said, Lossless Scaling started with the game for its owners.

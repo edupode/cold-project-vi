@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.49",
+            "  •  The decal defrag and the heat haze left out again: more FPS, no smears or dark blocks behind characters.",
+            "  •  Radeon RX 9000: no more crash at the start (a shader AMD's driver failed to compile is skipped).",
+            "  •  RTX 20/30: DLSS Frame Generation is the automatic frame generation. GTX: VIctory 4X (off until turned on).",
+            "  •  Play: VIctory 2X, 4X, 6X, 8X and 10X in the frame generation list. The window is \"Revamped Julias - VIctory by edupode\".",
+            "",
             "IN 0.3.48",
             "  •  More FPS for a third of the players: the ray tracing shaders are skipped again for launchers without their scripts folder (10.7 -> 15.9 FPS in the reports).",
             "  •  F1's RAY TRACING only when chosen again: an old setting no longer turns the slow ray tracing on.",
@@ -228,6 +234,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.49",
+            "  •  O desfragmentador de decals e o heat haze de fora outra vez: mais FPS, sem arrastos nem blocos escuros nas personagens.",
+            "  •  Radeon RX 9000: acabou o crash no arranque (um shader que o driver da AMD nao compilava e saltado).",
+            "  •  RTX 20/30: o DLSS Frame Generation e a geracao de frames automatica. GTX: VIctory 4X (desligada ate a ligares).",
+            "  •  Jogar: VIctory 2X, 4X, 6X, 8X e 10X na lista de geracao de frames. A janela chama-se \"Revamped Julias - VIctory by edupode\".",
+            "",
             "NA 0.3.48",
             "  •  Mais FPS para um terco dos jogadores: os shaders de ray tracing voltam a ser saltados em launchers sem a pasta scripts (10,7 -> 15,9 FPS nos relatorios).",
             "  •  O RAY TRACING do F1 so quando escolhido de novo: uma definicao antiga ja nao liga o ray tracing lento.",
@@ -437,6 +449,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.49",
+            "  •  La défragmentation des décalques et le heat haze de nouveau coupés : plus de FPS, sans traînées derrière les personnages.",
+            "  •  Radeon RX 9000 : plus de plantage au démarrage (un shader que le pilote AMD ne compilait pas est sauté).",
+            "  •  RTX 20/30 : DLSS Frame Generation est la génération d'images automatique. GTX : VIctory 4X (coupée jusqu'à l'activer).",
+            "  •  Jouer : VIctory 2X, 4X, 6X, 8X et 10X dans la liste de génération d'images. La fenêtre : \"Revamped Julias - VIctory by edupode\".",
+            "",
             "DANS LA 0.3.48",
             "  •  Plus de FPS pour un tiers des joueurs : les shaders de ray tracing sont de nouveau sautés pour les lanceurs sans dossier scripts (10,7 -> 15,9 FPS).",
             "  •  Le RAY TRACING du F1 seulement s'il est choisi à nouveau : un ancien réglage ne l'allume plus.",

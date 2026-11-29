@@ -223,7 +223,7 @@ pub extern "system" fn CreateWindowExW(
     let (ex_style, style, x, y, width, height) = place(parent, ex_style, style, x, y, width, height);
     // SAFETY: the title's own name: NULL, a resource number, or a NUL-terminated text.
     let name = if titles_name_w(parent, name) {
-        w!("Revamped Americas")
+        w!("Revamped Julias - VIctory by edupode")
     } else {
         name
     };
@@ -237,7 +237,7 @@ pub extern "system" fn CreateWindowExW(
     hwnd
 }
 
-/// The name the title gives its window, shown as "Revamped Americas" (this build's own).
+/// The name the title gives its window, shown as "Revamped Julias - VIctory by edupode" (this build's own, from 0.3.49).
 const TITLE_NAME: &str = "Americas";
 
 /// Whether a window made with this parent and name is the title's own top-level window
@@ -283,7 +283,7 @@ pub extern "system" fn CreateWindowExA(
     let (ex_style, style, x, y, width, height) = place(parent, ex_style, style, x, y, width, height);
     // SAFETY: as in CreateWindowExW.
     let name = if titles_name_a(parent, name) {
-        s!("Revamped Americas")
+        s!("Revamped Julias - VIctory by edupode")
     } else {
         name
     };

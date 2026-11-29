@@ -963,8 +963,12 @@ namespace VIctoryLauncher
             SelectMode(pick ? BestMode() : keep);
             WriteSetting("auto_hw", hw);
             if (FgChoice != "auto") { WriteSetting("fg_engine", "auto"); rtxFrameGen = canSmooth; FillFgBox(); }
-            // Only the tested frame generation goes on by itself.
-            smoothBox.Checked = rtxFrameGen && !integratedOnly;
+            // Only the frame generation the reports bear out goes on by itself: NVIDIA Smooth Motion on an RTX 40/50, and
+            // from 0.3.49 DLSS Frame Generation on an RTX 20/30 (AutoDlssFg). None on GTX, Radeon or Intel: there VIctory 2X
+            // ended more games (Radeon: 7.7 removed cards an hour of play against 1.8 without it, 29/11/2026).
+            // (A GTX's VIctory 4X is its automatic choice but stays off until turned on: on GTX cards VIctory frame generation
+            // ended 4.9 games an hour of play against 0.99 without, 29/11/2026.)
+            smoothBox.Checked = (rtxFrameGen || AutoDlssFg) && !integratedOnly;
             UpdateFgCard();
             SaveSettings();
             UpdateBanner(); Refresh2();
@@ -972,7 +976,7 @@ namespace VIctoryLauncher
             {
                 WriteSetting("auto_said", Selected.Name);
                 Log(string.Format(L("Automatic settings for this PC: {0}{1}, tested options only.", "Definicoes automaticas para este PC: {0}{1}, so opcoes testadas.", "Réglages automatiques pour ce PC : {0}{1}, options testées seulement."),
-                    Selected.Name, rtxFrameGen ? ", NVIDIA Smooth Motion" : ""));
+                    Selected.Name, rtxFrameGen ? ", NVIDIA Smooth Motion" : AutoDlssFg ? ", DLSS Frame Generation" : ""));
             }
         }
 
@@ -2079,7 +2083,28 @@ namespace VIctoryLauncher
             // The launcher carries it now (build-launcher.cmd) and writes it beside its data.
             var skip = Path.Combine(SourceDir ?? root, "scripts", "rt_off_hashes.txt");
             if (!File.Exists(skip)) skip = OwnRtOffList();
+            // Radeon RX 9000 (RDNA 4): AMD's shader compiler faults in its driver (amdxc64.dll+0x861b9f) making the
+            // compute pipeline of shader f16876929fa64f9f, and the game ends at its start: 60 of the crashes of 29/11/2026
+            // (3 players, every one an RX 9070 XT) were making it. Left out on those cards only, beside the list above.
+            if (skip != null && File.Exists(skip) && Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase))
+            {
+                try
+                {
+                    var rdna4 = Path.Combine(dataRoot, "rt_off_hashes_rdna4.txt");
+                    var text = File.ReadAllText(skip).Trim().TrimEnd(',') + ",f16876929fa64f9f";
+                    Directory.CreateDirectory(dataRoot);
+                    if (!File.Exists(rdna4) || File.ReadAllText(rdna4) != text) File.WriteAllText(rdna4, text);
+                    skip = rdna4;
+                }
+                catch (Exception) { }
+            }
             if (skip != null && File.Exists(skip)) set("VICTORY_SKIP_PIPELINES", "@" + skip);
+            // Pipelines never made (VICTORY_LEAVE_OUT, read where they are created; the list above only skips draws):
+            // the decal heap's defragmentation (02384a60fda6f2d0, 11.85 ms of an NVIDIA card a frame) and the heat haze
+            // (731a39171b568298, which smears behind characters), as `victory play` has them. The launcher's `victory
+            // run` never set it: 332 of 373 games of 0.3.40-0.3.47 ran both (29/11/2026). On an RX 9000 also the shader
+            // whose pipeline AMD's compiler faults on. F1's HEAT HAZE AND DECAL DEFRAG = RUN still runs the first two.
+            set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? ",f16876929fa64f9f" : ""));
 
             var m = Selected;
             if (m.Scale != null)
@@ -2152,7 +2177,14 @@ namespace VIctoryLauncher
             if (borderlessBox.Checked) { set("VICTORY_BORDERLESS", "1"); set("VICTORY_BORDERLESS_DPI", "0"); }
             if (fps60Box.Checked && !m.UltraLow) set("VICTORY_FPS_MAX", "60");
             // VIctory's own frame generation, for cards without Smooth Motion or NVSmooth30.
-            if (smoothBox.Checked && OwnFrameGen) set("VICTORY_VI_FRAMEGEN", "1");
+            if (smoothBox.Checked && OwnFrameGen)
+            {
+                set("VICTORY_VI_FRAMEGEN", "1");
+                // A GTX's automatic one is 4X (F1's FRAME GENERATION still sets 2X-10X over it).
+                if (AutoViFg) { set("VICTORY_VI_FRAMEGEN_X", "4"); set("VICTORY_MENU_FRAMEGEN", "4"); set("VICTORY_MENU_FG_TYPE", "vi"); }
+                // The multiplier chosen on Play (VIctory 2X-10X); F1's FRAME GENERATION still changes it in game.
+                else if (FgChoice == "vi" && ViX > 2) { var x = ViX.ToString(); set("VICTORY_VI_FRAMEGEN_X", x); set("VICTORY_MENU_FRAMEGEN", x); set("VICTORY_MENU_FG_TYPE", "vi"); }
+            }
             // Advanced Tweaks: the player's values over the preset they start from (Custom.cs).
             if (m.Custom) ApplyCustom(e);
             if (OutputHeight == 720)
@@ -2180,7 +2212,7 @@ namespace VIctoryLauncher
             if (loadingBox.Checked) set("VICTORY_BAKE_NO_WAIT", "1");
             // The F3 panel's "FRAME GEN" line: the driver's frame generation runs outside the emulator.
             set("VICTORY_PANEL_FRAMEGEN", !smoothBox.Checked ? "OFF" : rtxFrameGen ? "SMOOTH MOTION" : NvSmoothHere ? "NVSMOOTH30"
-                : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "FSR 3" : OwnFrameGen ? "VI 2X" : "OFF");
+                : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "FSR 3" : OwnFrameGen ? (AutoViFg ? "VI 4X" : "VI " + (FgChoice == "vi" ? ViX : 2) + "X") : "OFF");
             // The game ends with this code to be started again by the launcher (crates\victory-gpu\src\host\menu.rs,
             // restart); the first start of a new victory.exe plays 10 seconds (as VIctory-NVIDIA has it since c1cbdc9) and asks for it (it would stay near 14 FPS).
             set("VICTORY_RESTART_EXIT", RestartExitCode.ToString());
@@ -2230,6 +2262,10 @@ namespace VIctoryLauncher
                     // F1's RAY TRACING is VICTORY_MENU_RT now: a VICTORY_BVH_BUILDER=1 saved before 0.3.42, when it did
                     // nothing, ran the ray tracing after it and cost a third of the FPS of players who never chose it.
                     if (k == "VICTORY_BVH_BUILDER") continue;
+                    // F1's HEAT HAZE AND DECAL DEFRAG names only its two shaders: on an RX 9000 the one AMD's compiler
+                    // faults on stays left out whatever F1 says (it is not F1's to run).
+                    if (k == "VICTORY_LEAVE_OUT" && Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) && !v.Contains("f16876929fa64f9f"))
+                        v = v.Length == 0 ? "f16876929fa64f9f" : v + ",f16876929fa64f9f";
                     if (!k.StartsWith("VICTORY_") || k == "VICTORY_MFG_UNLOCKER"
                         || k == "VICTORY_GAME_DIR" || k == "VICTORY_DATA_DIR" || k == "VICTORY_CACHE_DIR") continue;
                     string before;
