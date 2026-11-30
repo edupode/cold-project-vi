@@ -196,7 +196,14 @@ impl Pending {
     fn make(&self) {
         self.made.get_or_init(|| {
             let began = Instant::now();
-            let made = HostPipeline::new(&self.shaders, self.graphics.as_deref());
+            // Under everything that names this pipeline: its own key as the log gives it, and each shader by the
+            // short hash and by the full hash of its container, which is what a list pasted from a log may hold.
+            let mut ids = vec![self.key.clone()];
+            for shader in &self.shaders {
+                ids.push(shader.hash.clone());
+                ids.push(blake3::hash(&shader.container).to_hex().to_string());
+            }
+            let made = super::compile_gate::with_ids(ids, || HostPipeline::new(&self.shaders, self.graphics.as_deref()));
             super::library::note_time(&self.key, began.elapsed().as_millis() as u64);
             made
         });
