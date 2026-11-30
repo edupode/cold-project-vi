@@ -33,9 +33,29 @@ def fps_line(f, what="PCs measured"):
     return line
 
 
+def main_fps(f):
+    """The headline: PCs with Resizable BAR given to the game and a recent launcher, the game's own FPS (base)
+    and what the screen shows with frame generation, side by side."""
+    if not f or not f.get("fps_median"):
+        return ""
+    at = f.get("fps_at_least") or {}
+    share = lambda k: at.get(str(k), at.get(k, ""))
+    fg = (f"{f['fg_shown']} FPS on the screen ({f['fg_base']} FPS base, {f['fg_pcs']} PCs that played with it)"
+          if f.get("fg_shown") else "not enough PCs played with it yet")
+    return (f"\n### PCs with Resizable BAR on (launcher 0.3.50 or later): {f['fps_pcs']} PCs\n\n"
+            "| | FPS |\n|---|---|\n"
+            f"| **Base** (the game's own frames), median | **{f['fps_median']}** |\n"
+            f"| Base, the fastest quarter | {f.get('fps_top25', '')} |\n"
+            f"| Base, the slowest 5 % of each game | {f['fps_low']} |\n"
+            f"| **With frame generation**, median | **{fg}** |\n\n"
+            "| Base FPS | 10 or more | 15 or more | 20 or more | 30 or more |\n|---|---|---|---|---|\n"
+            f"| Share of these PCs | {share(10)}% | {share(15)}% | {share(20)}% | {share(30)}% |\n\n"
+            "The figures below count every PC, with Resizable BAR or without.\n\n")
+
+
 def fps_lines(s):
     """Recent launchers first (older engines were slower and their last games still count), then all."""
-    out = ""
+    out = main_fps(s.get("fps_main"))
     if (s.get("fps_recent") or {}).get("fps_median"):
         out += fps_line(s["fps_recent"], "PCs measured with launcher 0.3.50 or later") + "\n"
     return out + fps_line(s.get("fps"), "PCs measured since 0.3.21 (older, slower engines included)")

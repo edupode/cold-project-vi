@@ -106,6 +106,8 @@ async function stats(env) {
     return { fps_pcs: m.length, fps_median: r1(median(m.map(r => r.fps_median))), fps_low: r1(median(m.map(r => Number(r.fps_low) || 0))),
       fps_top25: r1(quantile(m.map(r => r.fps_median), 0.75)), fps_shown: r1(median(m.map(r => r.fps_median * shownTimes(r)))),
       fps_at_least: { 10: at(10), 15: at(15), 20: at(20), 30: at(30) },
+      // The PCs that played with frame generation: their game's FPS and the frames their screen showed.
+      ...(fg => fg.length >= 3 ? { fg_pcs: fg.length, fg_base: r1(median(fg.map(r => r.fps_median))), fg_shown: r1(median(fg.map(r => r.fps_median * shownTimes(r)))) } : {})(m.filter(r => shownTimes(r) > 1)),
       cpu_ms: ms('fps_cpu_ms'), gpu_ms: ms('fps_gpu_ms') };
   };
   // Measured with a recent launcher (0.3.50 and later): older ones' figures were of engines since sped up.
@@ -144,6 +146,8 @@ async function stats(env) {
     gpus: top(r => r.gpu, list => ({ vram_gb: Math.round(mean(list, 'vram_mb') / 1024), rebar_percent: Math.round(list.filter(r => r.rebar_d3d12 === true).length / list.length * 100), ...fps(list), ...byRebar(list) })),
     fps: fps(rows),
     fps_recent: fps(recent(rows)),
+    // The headline: Resizable BAR given to the game and a recent launcher (what the game runs at when set up right).
+    fps_main: fps(recent(rebarOn(rows))),
     fps_rebar: { on: fps(rebarOn(rows)), off: fps(rebarOff(rows)) },
     fps_presets: top(r => measured([r]).length ? r.fps_preset : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
     cpus: top(r => r.cpu, list => ({ threads: mean(list, 'cpu_threads'), ...fps(list) })),
