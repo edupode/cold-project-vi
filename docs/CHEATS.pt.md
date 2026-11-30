@@ -59,11 +59,14 @@ salta para o nome seguinte que começa por ela. Estes não ficam guardados para 
 | WORLD | FREEZE TIME | Enter | O relógio para. |
 | WORLD | WEATHER | Esquerda/Direita, Enter | Qualquer clima do jogo, mantido até escolheres CHANGES BY ITSELF. |
 | WORLD | GAME SPEED | Esquerda/Direita | 1x, 0.5x, 0.3x, 0.15x (câmara lenta). |
+| CHAOS | ARM EVERYONE AROUND (em teste) | Enter | Cada pessoa até 60 m leva uma das coleções de armas do jogo; as armas chegam uns segundos depois. |
+| CHAOS | RIOT: EVERYONE FIGHTS (em teste) | Enter | Cada pessoa até 60 m luta com outra. Arma-as primeiro para haver tiroteio. |
+| CHAOS | EVERYONE ATTACKS YOU (em teste) | Enter | Cada pessoa até 60 m luta contigo. |
 | CHAOS | THROW THE CARS AROUND UP | Enter | Os veículos até 60 m voam pelo ar. |
 | CHAOS | THROW THE PEOPLE AROUND UP | Enter | As pessoas até 40 m ficam 18 m no ar (e caem). |
 | CHAOS | CLEAR THE AREA | Enter | Os peões e os carros deles até 80 m desaparecem (os de uma missão não). |
 
-Ainda não: armas para os peões (no primeiro teste nenhum aceitou), pôr as pessoas a lutar entre si (as funções de combate e de grupos do jogo ainda não estão mapeadas),
+Ainda não (as funções de combate e de grupos do jogo ainda não estão mapeadas),
 acabar uma missão, e dinheiro (o jogo guarda-o codificado; a tabela de cheats desta build não tem nenhum de dinheiro).
 
 ## Abaixo do trainer

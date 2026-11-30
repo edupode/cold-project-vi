@@ -16,6 +16,8 @@ use super::{Site, base, cheats, entity_id, lock, note, rd_f32, rd_u32, rd_u64, w
 // --- The game's functions (VIper's map; the bytes each starts with in 1.0.2.1) -------------------------
 
 const GET_ARCHETYPE_FROM_HASH: Site = Site { name: "GET_ARCHETYPE_FROM_HASH", rva: 0x000B_F810, bytes: &[0x56, 0x57, 0x55, 0x53, 0x48, 0x85, 0xc9, 0x74, 0x4b, 0x44, 0x8b, 0x15, 0xb4, 0x64, 0x61, 0x07] };
+/// `bool HasModelLoaded(u32 modelId)` (VIper's map).
+const HAS_MODEL_LOADED: Site = Site { name: "HAS_MODEL_LOADED", rva: 0x04F1_6110, bytes: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x28, 0x89, 0xcd, 0x81, 0xe5, 0xff, 0xff, 0x3f, 0x00] };
 const VEHICLE_FROM_ID: Site = Site { name: "VEHICLE_FROM_ID", rva: 0x00BC_0170, bytes: &[0x81, 0xf9, 0xff, 0xff, 0x01, 0x00, 0x75, 0x03, 0x31, 0xc0, 0xc3, 0x48, 0x8b, 0x15, 0x46, 0xe7, 0xff, 0x09] };
 /// Pins the vehicle model pool (`mov rdx, [rip+X]`).
 const VEHICLE_MODEL_HASH_AT: Site = Site { name: "VEHICLE_MODEL_HASH_AT", rva: 0x04AA_C670, bytes: &[0x56, 0x57, 0x48, 0x8b, 0x15, 0xc7, 0xd5, 0xa0, 0x05, 0x31, 0xc0, 0x39, 0x4a, 0x10, 0x76, 0x7a, 0x44, 0x8b, 0x42, 0x0c, 0x45, 0x85, 0xc0, 0x74] };
@@ -57,9 +59,116 @@ const VEHICLE_NONRANDOM_OCCUPANT: Site = Site { name: "VEHICLE_NONRANDOM_OCCUPAN
 /// Not a function: named in the broken list when the ped class's `SetPosition` slot is not where VIper says.
 const SET_POSITION_SLOT: Site = Site { name: "SET_POSITION_SLOT", rva: 0, bytes: &[] };
 
+// --- The game's script natives -----------------------------------------------------------------------
+//
+// The script VM calls a native's handler directly (image+0x3de750e, `call r15`: the base at image+0x98c1810
+// plus the offset the script holds) with a context {arguments, results, argument cells, result cells}; an
+// entity is 16 bytes (two cells), as ENTITY_TO_SCRIPT_HANDLE writes it. Each handler starts by checking the
+// argument count (`cmp dword ptr [rcx+10h], 0`) and holds its own 64-bit hash, which it writes on error: both
+// are checked at install, so a handler that moved turns its cheat off. Handlers and names from rage.tools'
+// table for this build (github.com/ragetools/rage.tools, data/gta6/handlers.tsv) and the NativeDB of
+// ScriptHook VI (github.com/adraenor/scripthook-vi, CC BY 4.0), which called the non-async ones the same way.
+
+/// A native: its handler's offset in the image and the hash the handler holds.
+#[derive(Clone, Copy)]
+struct Native {
+    site: Site,
+    hash: u64,
+}
+
+const fn native(name: &'static str, rva: u32, hash: u64) -> Native {
+    Native { site: Site { name, rva, bytes: &[] }, hash }
+}
+
+/// (ped, target, 0, 16, 0, 0): the ped fights the target.
+const TASK_COMBAT_PED: Native = native("TASK_COMBAT_PED", 0x044C_4990, 0xF845_3B7B_0E99_1B7B);
+/// (ped, collection, 0x066532DD): the weapons of a weapon collection, a few seconds later.
+const GIVE_WEAPON_COLLECTION_TO_PED: Native = native("_GIVE_WEAPON_COLLECTION_TO_PED", 0x04A8_7EA0, 0x338D_A2FB_7665_FB50);
+/// (ped, attribute, on).
+const SET_PED_COMBAT_ATTRIBUTES: Native = native("SET_PED_COMBAT_ATTRIBUTES", 0x03CD_7A40, 0xF86A_1FE6_6088_6B8C);
+/// (ped, on): the ped ignores what happens around it and keeps its task.
+const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: Native = native("SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", 0x04BD_5CB0, 0x9268_240B_6075_56B2);
+/// (ped, on).
+const SET_PED_KEEP_TASK: Native = native("SET_PED_KEEP_TASK", 0x04BD_95E0, 0xF043_FD10_68E2_C789);
+/// (model as its 64-bit key, false): the model is streamed in.
+const REQUEST_MODEL: Native = native("REQUEST_MODEL", 0x0446_1060, 0x9DB9_03CF_05D7_01C5);
+const NATIVES: [Native; 6] = [REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK];
+/// The type constant `_GIVE_WEAPON_COLLECTION_TO_PED` takes last (the scripts' own form).
+const COLLECTION_TYPE: u64 = 0x0665_32DD;
+/// Weapon collections the game's scripts pass (ScriptHook VI's tally): each person gets one, in turn.
+const COLLECTIONS: [u32; 26] = [
+    0xAFEF_2A99, 0x8DB3_5C42, 0xADBC_0C67, 0x34C4_B39F, 0x8085_641C, 0xF2B9_74F6, 0x9311_DED4, 0x836B_DE17, 0x6741_638E,
+    0xA44F_E437, 0x514C_6E15, 0xAD84_84F0, 0xF522_A594, 0x1C4D_8EFB, 0x7048_5B49, 0x73AE_481A, 0x4260_2354, 0xA0C8_8F2D,
+    0xB718_0766, 0xD770_8FAD, 0xEDB7_C986, 0x0CA7_21B8, 0xA56B_09F2, 0xF739_D07E, 0x8C64_6009, 0x9311_19C0,
+];
+/// SET_PED_COMBAT_ATTRIBUTES: always fight, and fight armed people when unarmed (their numbers in GTA V's list).
+const ALWAYS_FIGHT: u64 = 46;
+const FIGHT_ARMED_WHEN_UNARMED: u64 = 5;
+
+/// The natives whose handler is not what this build's table says.
+pub(super) fn natives_broken(base: usize) -> Vec<&'static str> {
+    NATIVES
+        .iter()
+        .filter(|n| {
+            let Some(b) = rd_bytes(base + n.site.rva as usize, 0x100) else { return true };
+            let mut held = vec![0x48, 0xB9];
+            held.extend_from_slice(&n.hash.to_le_bytes());
+            let checks = b[..16].windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]);
+            !(checks && b.windows(held.len()).any(|w| w == held.as_slice()))
+        })
+        .map(|n| n.site.name)
+        .collect()
+}
+
+#[repr(C)]
+struct CallContext {
+    args: *mut u64,
+    results: *mut u64,
+    arg_cells: u32,
+    result_cells: u32,
+    /// Room for what the VM's context holds after these (zero).
+    rest: [u64; 16],
+}
+
+/// Calls a native with its argument cells (no result).
+fn call(n: Native, args: &mut [u64]) {
+    let mut results = [0u64; 4];
+    let mut ctx = CallContext { args: args.as_mut_ptr(), results: results.as_mut_ptr(), arg_cells: args.len() as u32, result_cells: 0, rest: [0; 16] };
+    // SAFETY: the handler's start and hash were checked at install; the context is what the VM passes.
+    let f: extern "C" fn(*mut CallContext) = unsafe { std::mem::transmute(base() + n.site.rva as usize) };
+    f(&mut ctx);
+}
+
+/// The 16-byte script handle of an entity (two cells).
+fn handle(ent: usize) -> Option<[u64; 2]> {
+    let mut h = [0u64; 2];
+    game!(super::ENTITY_TO_SCRIPT_HANDLE, fn(usize, *mut [u64; 2], i32))(ent, &mut h, 2);
+    (h[0] != 0).then_some(h)
+}
+
+/// The people around the player (not the player), nearest first, at most `most`.
+fn people_around(ped: usize, radius: f32, most: usize) -> Vec<usize> {
+    let Some(c) = position(ped) else { return Vec::new() };
+    let d = |p: usize| position(p).map_or(f32::MAX, |q| (q[0] - c[0]).powi(2) + (q[1] - c[1]).powi(2) + (q[2] - c[2]).powi(2));
+    let mut all: Vec<usize> = live(super::PED_POOL).into_iter().filter(|&p| p != ped && near(p, c, radius)).collect();
+    all.sort_by(|&a, &b| d(a).total_cmp(&d(b)));
+    all.truncate(most);
+    all
+}
+
+/// Makes `who` fight `target` (both script handles) and keep at it.
+fn fight(who: [u64; 2], target: [u64; 2]) {
+    for attribute in [ALWAYS_FIGHT, FIGHT_ARMED_WHEN_UNARMED] {
+        call(SET_PED_COMBAT_ATTRIBUTES, &mut [who[0], who[1], attribute, 1]);
+    }
+    call(SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, &mut [who[0], who[1], 1]);
+    call(TASK_COMBAT_PED, &mut [who[0], who[1], target[0], target[1], 0, 16, 0, 0]);
+    call(SET_PED_KEEP_TASK, &mut [who[0], who[1], 1]);
+}
+
 /// What [`super::install`] compares.
 pub(super) const SITES: &[Site] = &[
-    GET_ARCHETYPE_FROM_HASH, VEHICLE_FROM_ID, VEHICLE_MODEL_HASH_AT, TEXT_GET_STRING, PED_INTO_VEHICLE, PED_COMPONENT_71,
+    GET_ARCHETYPE_FROM_HASH, HAS_MODEL_LOADED, VEHICLE_FROM_ID, VEHICLE_MODEL_HASH_AT, TEXT_GET_STRING, PED_INTO_VEHICLE, PED_COMPONENT_71,
     CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, HEALTH_COMPONENT_CREATE,
     ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, INV_CAN_ADD_WEAPON, WEAPON_INFO_FIND, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF,
     EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST, PED_WEAPON_MGR_COMPONENT, CLOCK_SET_TIME, CLOCK_IS_PAUSED,
@@ -170,6 +279,10 @@ pub enum Ask {
     ClearArea,
     /// A weapon in the hands of everyone around.
     ArmEveryone,
+    /// Everyone around fights someone else around.
+    Riot,
+    /// Everyone around fights the player.
+    EveryoneAttacksYou,
     /// The vehicles around thrown into the air.
     LaunchCars,
     /// The people around thrown into the air.
@@ -179,7 +292,7 @@ pub enum Ask {
 impl Ask {
     pub(super) fn needs(self) -> &'static [Site] {
         match self {
-            Ask::SpawnVehicle(_) => &[super::CHEAT_SPAWN_VEHICLE, GET_ARCHETYPE_FROM_HASH, PED_INTO_VEHICLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
+            Ask::SpawnVehicle(_) => &[super::CHEAT_SPAWN_VEHICLE, GET_ARCHETYPE_FROM_HASH, HAS_MODEL_LOADED, REQUEST_MODEL.site, PED_INTO_VEHICLE, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::GiveWeapon(_) | Ask::GiveAllWeapons => &[
                 super::INVENTORY_GET, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF, EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST,
                 PED_WEAPON_MGR_COMPONENT, WEAPON_INFO_FIND, INV_CAN_ADD_WEAPON, ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, TEXT_GET_STRING,
@@ -191,10 +304,10 @@ impl Ask {
             Ask::Boost => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::Hour(_) => &[CLOCK_SET_TIME],
             Ask::Weather(_) => &[WEATHER_INDEX, WEATHER_TYPES_READ, WEATHER_RESET_FORCED, WEATHER_SET_NOW_PERSIST, WEATHER_CLEAR_PERSIST],
-            Ask::ArmEveryone => &[
-                super::INVENTORY_GET, INV_ADD_WEAPON, INV_FIND_ITEM_BY_DEF, EQUIP_INVENTORY_WEAPON, EQUIP_COMPONENT, EQUIP_REQUEST,
-                PED_WEAPON_MGR_COMPONENT, WEAPON_INFO_FIND, ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, TEXT_GET_STRING,
-                super::ENTITY_TO_SCRIPT_HANDLE, super::PED_SET_WEAPONS_ENABLED,
+            Ask::ArmEveryone => &[GIVE_WEAPON_COLLECTION_TO_PED.site, super::ENTITY_TO_SCRIPT_HANDLE],
+            Ask::Riot | Ask::EveryoneAttacksYou => &[
+                TASK_COMBAT_PED.site, SET_PED_COMBAT_ATTRIBUTES.site, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS.site, SET_PED_KEEP_TASK.site,
+                super::ENTITY_TO_SCRIPT_HANDLE,
             ],
             Ask::LaunchCars => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::LaunchPeople => &[SET_POSITION_SLOT],
@@ -585,6 +698,68 @@ fn find_item(inv: usize, hash: u32) -> usize {
     game!(INV_FIND_ITEM_BY_DEF, fn(usize, *const u32, *mut i32, *mut i32) -> usize)(inv + super::INVENTORY_QUERY, &hash, &mut slot, &mut mode)
 }
 
+/// Every item of the inventory whose definition has `hash` (the map's groups, as [`find_item`] reads them).
+fn items_with(inv: usize, hash: u32) -> Vec<usize> {
+    let mut out = Vec::new();
+    let Some(c) = rd_u64(inv + 0x10).map(|c| c as usize).filter(|&c| plausible(c)) else { return out };
+    let (Some(n), Some(groups)) = (rd_u32(c + 0x60), rd_u64(c + 0x68)) else { return out };
+    if !(1..=4096).contains(&n) || !plausible(groups as usize) {
+        return out;
+    }
+    for gi in 0..n as usize {
+        let Some(g) = rd_bytes(groups as usize + gi * 400, 400) else { continue };
+        for j in 0..16 {
+            if g[j] >= 0x80 {
+                continue;
+            }
+            let item = u64_at(&g, 16 + j * 24 + 16) as usize;
+            if plausible(item)
+                && let Some(def) = rd_u64(item + 0x38).map(|d| d as usize).filter(|&d| plausible(d))
+                && rd_u32(def + 0x08) == Some(hash)
+            {
+                out.push(item);
+            }
+        }
+    }
+    out
+}
+
+/// The watch file's `trainer items <hash>`: each item of the player's inventory with that definition, its first
+/// 0xA0 bytes as hex (to find how an amount is kept: money is the item currency_cash, 0x7C407083).
+pub(super) fn dump_items(hash: u32) -> String {
+    let ped = rd_u64(base() + super::LOCAL_PLAYER_PED as usize).unwrap_or(0) as usize;
+    if ped == 0 {
+        return "no player".to_owned();
+    }
+    let inv = inventory(ped);
+    let mut out = format!("inventory {inv:#x}:");
+    for item in items_with(inv, hash) {
+        let hex: String = rd_bytes(item, 0xA0).map_or_else(String::new, |b| b.iter().map(|x| format!("{x:02x}")).collect());
+        out.push_str(&format!(" [{item:#x} {hex}]"));
+    }
+    out
+}
+
+/// Queues `count` of an item into the inventory, the way a pickup does; whether it was taken.
+fn add_item(inv: usize, hash: u32, count: i32) -> bool {
+    let mut req = Block::<0x88>::new();
+    req.put(0x64, &hash.to_le_bytes());
+    req.put(0x70, &0xBC93_F7C8u32.to_le_bytes()); // a pickup
+    req.put(0x74, &count.to_le_bytes());
+    req.put(0x78, &0xA121_2100u32.to_le_bytes()); // no slot asked
+    let mut callback = Block::<0x70>::new();
+    let mut txn = 0u32;
+    game!(INV_ADD_WEAPON, fn(usize, *mut u32, *const u8, *const u8))(inv + super::INVENTORY_QUERY, &mut txn, req.ptr(), callback.ptr());
+    txn != 0
+}
+
+/// The watch file's `trainer additem <hash> <count>`, on the game's thread.
+pub(super) fn add_item_now(ped: usize, hash: u32, count: i32) {
+    let inv = inventory(ped);
+    let taken = inv != 0 && add_item(inv, hash, count);
+    note(format!("item {hash:08X} x{count}: {}", if taken { "taken" } else { "refused" }));
+}
+
 /// Queues a weapon with ammunition into the inventory, the way a pickup does; whether it was taken.
 fn add_weapon(inv: usize, hash: u32) -> bool {
     let mut req = Block::<0x88>::new();
@@ -728,6 +903,8 @@ struct State {
     teleport: Option<(usize, bool, f32, f32, f32, u64)>,
     /// A vehicle asked of the game's cheat, to seat the player in: model, since when.
     seat: Option<(u64, u64)>,
+    /// A vehicle model being streamed in before the cheat spawns it: model, its id, since when.
+    loading: Option<(u64, u32, u64)>,
     /// Weapons given, to draw once they are in the inventory: whose, which, since when.
     arming: Vec<(usize, u32, u64)>,
     /// GIVE ALL WEAPONS: the weapons still to give, and (given, when the last was).
@@ -750,6 +927,7 @@ struct State {
 static STATE: Mutex<State> = Mutex::new(State {
     teleport: None,
     seat: None,
+    loading: None,
     arming: Vec::new(),
     giving: Vec::new(),
     given: (0, 0),
@@ -785,6 +963,20 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             let arch = game!(GET_ARCHETYPE_FROM_HASH, fn(u64, *mut u32, u8) -> usize)(model, &mut id, 0);
             if arch == 0 || id & INVALID_MODEL_ID == INVALID_MODEL_ID || rd_u8(arch + MODEL_TYPE).is_none_or(|t| t & 7 != TYPE_VEHICLE) {
                 note("the game does not know that vehicle".to_owned());
+                return;
+            }
+            // The game's vehicle cheat loads a model that is not in memory itself and waits for it, here on a
+            // worker of the game: the game hung (a white screen) and stopped itself (image+0x2215c35) with a
+            // vehicle not already loaded (0.3.54-0.3.55: ASCOT PARAGON, INVETERO COQUETTE D10, AIRGATOR
+            // AIRBOAT 09). The model is asked of the streamer first, and the cheat runs once it is in.
+            if s.seat.is_some() || s.loading.is_some() {
+                note("one vehicle at a time: wait for the last one".to_owned());
+                return;
+            }
+            if game!(HAS_MODEL_LOADED, fn(u32) -> u8)(id) == 0 {
+                call(REQUEST_MODEL, &mut [model, 0]);
+                s.loading = Some((model, id, now));
+                note(format!("{}: loading...", name_of_vehicle(model)));
                 return;
             }
             game!(super::CHEAT_SPAWN_VEHICLE, fn(u64))(model);
@@ -917,28 +1109,37 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             note("the weather changes by itself again".to_owned());
         }
         Ask::ArmEveryone => {
-            let list: Vec<u32> = weapons().iter().map(|(h, _)| *h).collect();
-            let Some(c) = position(ped).filter(|_| !list.is_empty()) else {
-                note("the weapons list is not loaded yet: try again in a moment".to_owned());
-                return;
-            };
-            // (Not in the menu: in the first test, 30/11/2026, none of the passers-by took one. The counts say
-            // whether they have no inventory or the inventory refuses.)
-            let (mut around, mut with_inventory, mut armed) = (0usize, 0usize, 0usize);
-            for (i, p) in live(super::PED_POOL).into_iter().filter(|&p| p != ped && near(p, c, 60.0)).take(40).enumerate() {
-                around += 1;
-                let inv = inventory(p);
-                // A different weapon for each, from the game's own list.
-                let hash = list[(i * 7 + now as usize / 1000) % list.len()];
-                if inv != 0 {
-                    with_inventory += 1;
-                    if add_weapon(inv, hash) {
-                        s.arming.push((p, hash, now));
-                        armed += 1;
-                    }
+            // The game's own weapon collections (an inventory request for passers-by gave nothing, 0.3.54).
+            let people = people_around(ped, 60.0, 40);
+            let mut armed = 0;
+            for (i, p) in people.iter().enumerate() {
+                if let Some(h) = handle(*p) {
+                    let collection = COLLECTIONS[(i + now as usize / 1000) % COLLECTIONS.len()];
+                    call(GIVE_WEAPON_COLLECTION_TO_PED, &mut [h[0], h[1], u64::from(collection), COLLECTION_TYPE]);
+                    armed += 1;
                 }
             }
-            note(format!("{armed} of {around} people around armed ({with_inventory} have an inventory)"));
+            note(format!("{armed} people around armed (the weapons arrive in a few seconds)"));
+        }
+        Ask::Riot => {
+            let people: Vec<[u64; 2]> = people_around(ped, 60.0, 40).into_iter().filter_map(handle).collect();
+            if people.len() < 2 {
+                note("nobody around to fight".to_owned());
+                return;
+            }
+            // Each one against the next (round): everyone is someone's target.
+            for (i, h) in people.iter().enumerate() {
+                fight(*h, people[(i + 1 + (now as usize / 1000) % (people.len() - 1)) % people.len()]);
+            }
+            note(format!("riot: {} people around fight each other", people.len()));
+        }
+        Ask::EveryoneAttacksYou => {
+            let Some(me) = handle(ped) else { return };
+            let people: Vec<[u64; 2]> = people_around(ped, 60.0, 40).into_iter().filter_map(handle).collect();
+            for h in &people {
+                fight(*h, me);
+            }
+            note(format!("{} people around attack you", people.len()));
         }
         Ask::LaunchCars => {
             let Some(c) = position(ped) else { return };
@@ -1020,6 +1221,20 @@ pub(super) fn service(ped: usize, now: u64) {
             note("the ground there did not load in time: you may fall".to_owned());
         } else {
             set_position(ent, [x, y, high]);
+        }
+    }
+    // A vehicle's model streamed in: then the game's vehicle cheat (which finds it in memory).
+    if let Some((model, id, since)) = s.loading {
+        if game!(HAS_MODEL_LOADED, fn(u32) -> u8)(id) != 0 {
+            s.loading = None;
+            if ped_vehicle(ped).is_none() {
+                game!(super::CHEAT_SPAWN_VEHICLE, fn(u64))(model);
+                s.seat = Some((model, now));
+                note(format!("{}: coming, you get in when it appears", name_of_vehicle(model)));
+            }
+        } else if now.saturating_sub(since) > 15_000 {
+            s.loading = None;
+            note(format!("{}: the game did not load it in 15 s; try again or another one", name_of_vehicle(model)));
         }
     }
     // The vehicle asked for: the player in it once it appears beside them.

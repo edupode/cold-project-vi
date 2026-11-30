@@ -59,11 +59,14 @@ name starting with it. These are not kept for the next start.
 | WORLD | FREEZE TIME | Enter | The clock stops. |
 | WORLD | WEATHER | Left/Right, Enter | Any of the game's weathers, held until you pick CHANGES BY ITSELF. |
 | WORLD | GAME SPEED | Left/Right | 1x, 0.5x, 0.3x, 0.15x (slow motion). |
+| CHAOS | ARM EVERYONE AROUND (being tested) | Enter | Each person within 60 m gets one of the game's weapon collections; the weapons arrive a few seconds later. |
+| CHAOS | RIOT: EVERYONE FIGHTS (being tested) | Enter | Each person within 60 m fights another one. Arm them first for gunfights. |
+| CHAOS | EVERYONE ATTACKS YOU (being tested) | Enter | Each person within 60 m fights you. |
 | CHAOS | THROW THE CARS AROUND UP | Enter | The vehicles within 60 m fly up. |
 | CHAOS | THROW THE PEOPLE AROUND UP | Enter | The people within 40 m are put 18 m up (they fall). |
 | CHAOS | CLEAR THE AREA | Enter | The passers-by and their vehicles within 80 m are removed (not a mission's). |
 
-Not there yet: weapons for the passers-by (in the first test none took one), people fighting each other (the game's combat and relationship functions are not mapped yet),
+Not there yet (the game's combat and relationship functions are not mapped yet),
 finishing a mission, and money (the game keeps it encoded; its cheat table has no money effect in this build).
 
 ## Below the trainer

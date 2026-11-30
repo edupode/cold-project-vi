@@ -1,6 +1,7 @@
 ## Julia's Launcher {tag} is out 🔧
-**GIVE ALL WEAPONS no longer closes the game**
-In 0.3.54 it put 46 to 64 items into your inventory at once and the game stopped itself a few seconds later (every report of a player who used it). Now it gives one weapon at a time, only those that still fit your slots, and the weapon lists leave out what is not a weapon (balls, the camera, the metal detector, the Easter egg) and the game's unnamed internal items.
+**SPAWN VEHICLE no longer freezes the game**
+A vehicle that was not already loaded made the game hang (a white screen) and close: the game's vehicle cheat waited for the model on one of its own workers. Now the model is loaded first and the vehicle comes when it is in (tested with the airboat that froze it: in it in under a second).
+🧪 **New in CHAOS, still being tested:** ARM EVERYONE AROUND, RIOT (people fight each other) and EVERYONE ATTACKS YOU, through the game's own script functions. They ran without crashing; tell us what you see.
 📄 The F8 cheats and their keys: https://github.com/edupode/cold-project-vi/blob/edupode/docs/CHEATS.md
 
 **Install**
