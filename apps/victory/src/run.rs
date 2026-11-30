@@ -374,6 +374,9 @@ pub fn run(
     victory_loader::report_crashes();
     victory_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     victory_loader::crash_note(victory_hle::pipeline_calls_now);
+    // A shader AMD's compiler crashes on (RX 9000) is written down at the crash and left out from the next start.
+    victory_loader::crash_learn(victory_hle::pipeline_learn_from_crash);
+    victory_hle::pipeline_compiler_crashes_in(cfg.cache_subdir("pipelines")?.join("compiler-crashes.txt"));
     victory_hle::runtime::use_console_timers();
     #[cfg(feature = "diagnostics")]
     diagnostics(&image, &cfg);

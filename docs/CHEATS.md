@@ -37,6 +37,35 @@ weapon while in your neighborhood") and keeps the wanted level at 0; the menu sa
 at home with one save; outdoors, with Lucia and in later missions it is still to be checked. `VICTORY_TRAINER=0`
 turns the trainer off and leaves the game's code untouched.
 
+## New in 0.3.54: weapons, vehicles, teleports, the world, chaos
+
+The menu is in sections now: PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS. In a list line (a vehicle, a
+weapon, a place) **Left/Right** goes one by one, **Page Up/Down** ten at a time and a **letter** jumps to the next
+name starting with it. These are not kept for the next start.
+
+| Section | Line | Keys | What it does |
+|---|---|---|---|
+| PLAYER | NOCLIP (FLY) | Enter, then close F8 | You float and go through walls: **W A S D** move, **Space** up, **Ctrl** down, **Shift** faster. In a vehicle it flies the vehicle. Off, you are put on the ground below. |
+| WEAPONS | GIVE ALL WEAPONS | Enter | Every weapon you can still take, with 9999 rounds. |
+| WEAPONS | GIVE WEAPON | Left/Right, letters, Enter | One weapon of the game's whole list, by its name, drawn at once. |
+| VEHICLES | SPAWN VEHICLE | Left/Right, letters, Enter | Any vehicle of the game, by its name: it appears beside you a moment later and you are put in it. Get out of your vehicle first. |
+| VEHICLES | FLIP MY CAR UPRIGHT | Enter | Back on its wheels. |
+| VEHICLES | BOOST MY CAR | Enter | Forward at 160 km/h at once. |
+| VEHICLES | VEHICLE TAKES NO DAMAGE | Enter | The vehicle you are in takes no damage. |
+| TELEPORT | TO THE MAP WAYPOINT | Enter | To the waypoint you marked on the map (with your vehicle), put on the ground once it has loaded. |
+| TELEPORT | 10 M AHEAD | Enter | 10 metres forward, through walls. |
+| TELEPORT | SAVE THIS PLACE / GO TO PLACE | Enter; Left/Right, Enter | Saves where you are in `teleports.txt` (mods folder; `name | x y z` a line, you can rename them) and takes you back. |
+| WORLD | TIME OF DAY | Left/Right, or type 0-23 + Enter | The clock to that hour. |
+| WORLD | FREEZE TIME | Enter | The clock stops. |
+| WORLD | WEATHER | Left/Right, Enter | Any of the game's weathers, held until you pick CHANGES BY ITSELF. |
+| WORLD | GAME SPEED | Left/Right | 1x, 0.5x, 0.3x, 0.15x (slow motion). |
+| CHAOS | THROW THE CARS AROUND UP | Enter | The vehicles within 60 m fly up. |
+| CHAOS | THROW THE PEOPLE AROUND UP | Enter | The people within 40 m are put 18 m up (they fall). |
+| CHAOS | CLEAR THE AREA | Enter | The passers-by and their vehicles within 80 m are removed (not a mission's). |
+
+Not there yet: weapons for the passers-by (in the first test none took one), people fighting each other (the game's combat and relationship functions are not mapped yet),
+finishing a mission, and money (the game keeps it encoded; its cheat table has no money effect in this build).
+
 ## Below the trainer
 
 - **CHEATS.TXT**: named values from `cheats.txt` in the `mods` folder (Enter sets the number typed, Left/Right

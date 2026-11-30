@@ -358,6 +358,14 @@ pub(crate) fn calls_now() -> String {
     text
 }
 
+/// The shaders of the pipeline this thread is making now (its label), for a
+/// crash on this thread; `None` when it makes none or the list is held.
+pub(crate) fn this_thread_making() -> Option<String> {
+    let calls = CALLS.try_lock().ok()?;
+    let me = crate::host::thread_id();
+    calls.iter().rev().find(|c| c.0 == me && c.1 == "make").map(|c| c.2.clone())
+}
+
 /// For the report when the host device is removed: the library calls
 /// running at that moment, whether this run replaced the mapped file and
 /// let its pages go, and how many pages of the mapping read as zeros now.

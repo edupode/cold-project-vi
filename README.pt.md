@@ -36,8 +36,14 @@ GTA VI a partir do **teu próprio dump de Xbox Series**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades (30/11/2026, 0.3.53)
+### Novidades (30/11/2026, 0.3.54)
 
+- **Muitos mais cheats no F8 (0.3.54):** por secções (PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS): qualquer um dos
+  327 veículos do jogo pelo nome contigo lá dentro, qualquer uma das 131 armas ou todas, noclip, teleporte para o ponto
+  do mapa ou sítios guardados, o carro endireitado, acelerado ou sem dano, hora do dia, parar o tempo, qualquer clima,
+  câmara lenta, carros e pessoas atirados ao ar, limpar a zona. [docs/CHEATS.pt.md](docs/CHEATS.pt.md).
+- **Radeon RX 9000 (0.3.54):** mais 3 shaders que rebentavam o compilador da AMD no arranque ficam de fora, e um novo é
+  apontado no crash e fica de fora a partir do arranque seguinte.
 - **Cheats no F8 (0.3.53):** um trainer no topo do menu F8: invencível, munição infinita, stamina infinita, nunca
   procurado, velocidade de corrida 1x-2x, curar já, estrelas de procurado, permitir armas; e os cheats do próprio jogo
   (vida + colete + carro, clima seguinte, 8 carros, reparar o carro). O que ligares fica ligado na vez seguinte. Teclas e
@@ -177,6 +183,9 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.54:** muitos mais cheats no F8: qualquer veículo ou arma pelo nome, noclip, teleportes, o teu carro, hora, clima,
+câmara lenta, caos ([docs/CHEATS.pt.md](docs/CHEATS.pt.md)); mais 3 crashes no arranque das RX 9000 corrigidos, um novo fica de fora depois do primeiro.
 
 **0.3.53:** um trainer de cheats no F8: invencível, munição e stamina infinitas, nunca procurado, velocidade, curar, estrelas,
 os cheats de vida, clima e carros do próprio jogo; o que ligares fica para o jogo seguinte. A lista toda e as teclas:

@@ -37,8 +37,15 @@ GTA VI à partir de **votre propre dump Xbox Series**, sous Windows, grâce à [
 (cette branche : la build cgbj avec l'éclairage de VIctory-NVIDIA et beaucoup de changements à nous). **Aucun fichier
 du jeu n'est inclus.**
 
-### Nouveautés (30/11/2026, 0.3.53)
+### Nouveautés (30/11/2026, 0.3.54)
 
+- **Beaucoup plus de triches dans F8 (0.3.54) :** en sections (PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS) :
+  n'importe lequel des 327 véhicules du jeu par son nom avec vous dedans, n'importe laquelle des 131 armes ou toutes,
+  noclip, téléportation au repère de la carte ou aux lieux sauvegardés, votre voiture remise sur roues, lancée ou sans
+  dégâts, heure, temps figé, n'importe quelle météo, ralenti, voitures et gens projetés en l'air, zone vidée.
+  [docs/CHEATS.md](docs/CHEATS.md).
+- **Radeon RX 9000 (0.3.54) :** 3 shaders de plus qui plantaient le compilateur d'AMD au démarrage sont écartés, et un
+  nouveau est noté lors de son plantage et écarté dès le démarrage suivant.
 - **Triches dans F8 (0.3.53) :** un trainer en haut du menu F8 : invincible, munitions infinies, endurance infinie,
   jamais recherché, vitesse de course 1x-2x, soin immédiat, étoiles de recherche, autoriser les armes ; et les triches
   du jeu lui-même (santé + armure + voiture, météo suivante, 8 voitures, réparer la voiture). Ce que vous activez le
@@ -181,6 +188,9 @@ FPS par deux sur beaucoup de PC et est coupée, le FIX STRETCHED FACES du F1 la 
 de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC prêtée à la carte en moins, même image et FPS.
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
+
+**0.3.54 :** beaucoup plus de triches dans F8 : n'importe quel véhicule ou arme par son nom, noclip, téléportations, votre
+voiture, heure, météo, ralenti, chaos ([docs/CHEATS.md](docs/CHEATS.md)) ; 3 plantages de plus des RX 9000 corrigés au démarrage.
 
 **0.3.53 :** un trainer de triches dans F8 : invincible, munitions et endurance infinies, jamais recherché, vitesse, soin,
 étoiles, les triches de santé, météo et voitures du jeu lui-même ; ce qui est activé le reste à la partie suivante. La liste et

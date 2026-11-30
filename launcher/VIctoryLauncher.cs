@@ -112,6 +112,8 @@ namespace VIctoryLauncher
 
     partial class LauncherForm : Form
     {
+        // Shaders whose compute pipelines AMD's compiler (amdxc64.dll+0x861b9f) faults on, on Radeon RX 9000 (RDNA 4) only.
+        const string Rdna4LeaveOut = "f16876929fa64f9f,7b956e1f6d56609f,a4df980a1c65fdbe,842de0c32bc8dcc5";
         static bool Pt, Fr;
         // French comes from French.cs (looked up by the English text), or from fr when a call passes it; the other
         // languages from their file (Languages.cs), looked up by the English text too.
@@ -2128,13 +2130,15 @@ namespace VIctoryLauncher
             if (!File.Exists(skip)) skip = OwnRtOffList();
             // Radeon RX 9000 (RDNA 4): AMD's shader compiler faults in its driver (amdxc64.dll+0x861b9f) making the
             // compute pipeline of shader f16876929fa64f9f, and the game ends at its start: 60 of the crashes of 29/11/2026
-            // (3 players, every one an RX 9070 XT) were making it. Left out on those cards only, beside the list above.
+            // (3 players, every one an RX 9070 XT) were making it; 7b956e1f6d56609f, a4df980a1c65fdbe (RX 9070 XT, 0.3.50) and
+            // 842de0c32bc8dcc5 (RX 9060 XT, 0.3.51-0.3.52) the same way. Left out on those cards only, beside the list above
+            // (and the engine writes down any other at the crash: compiler-crashes.txt, left out from the next start).
             if (skip != null && File.Exists(skip) && Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase))
             {
                 try
                 {
                     var rdna4 = Path.Combine(dataRoot, "rt_off_hashes_rdna4.txt");
-                    var text = File.ReadAllText(skip).Trim().TrimEnd(',') + ",f16876929fa64f9f";
+                    var text = File.ReadAllText(skip).Trim().TrimEnd(',') + "," + Rdna4LeaveOut;
                     Directory.CreateDirectory(dataRoot);
                     if (!File.Exists(rdna4) || File.ReadAllText(rdna4) != text) File.WriteAllText(rdna4, text);
                     skip = rdna4;
@@ -2147,7 +2151,7 @@ namespace VIctoryLauncher
             // (731a39171b568298, which smears behind characters), as `victory play` has them. The launcher's `victory
             // run` never set it: 332 of 373 games of 0.3.40-0.3.47 ran both (29/11/2026). On an RX 9000 also the shader
             // whose pipeline AMD's compiler faults on. F1's HEAT HAZE AND DECAL DEFRAG = RUN still runs the first two.
-            set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? ",f16876929fa64f9f" : ""));
+            set("VICTORY_LEAVE_OUT", "02384a60fda6f2d0,731a39171b568298" + (Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) ? "," + Rdna4LeaveOut : ""));
 
             // A picture of the game each time the player marks a problem (Numpad/Alt + 1-9), for the reports.
             set("VICTORY_MARK_SHOTS", PhotosDir());
@@ -2314,8 +2318,8 @@ namespace VIctoryLauncher
                     if (k == "VICTORY_BVH_BUILDER") continue;
                     // F1's HEAT HAZE AND DECAL DEFRAG names only its two shaders: on an RX 9000 the one AMD's compiler
                     // faults on stays left out whatever F1 says (it is not F1's to run).
-                    if (k == "VICTORY_LEAVE_OUT" && Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) && !v.Contains("f16876929fa64f9f"))
-                        v = v.Length == 0 ? "f16876929fa64f9f" : v + ",f16876929fa64f9f";
+                    if (k == "VICTORY_LEAVE_OUT" && Regex.IsMatch(radeonName ?? "", @"RX\s*9\d{3}", RegexOptions.IgnoreCase) && !v.Contains("842de0c32bc8dcc5"))
+                        v = string.Join(",", (v + "," + Rdna4LeaveOut).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Distinct());
                     if (!k.StartsWith("VICTORY_") || k == "VICTORY_MFG_UNLOCKER"
                         || k == "VICTORY_GAME_DIR" || k == "VICTORY_DATA_DIR" || k == "VICTORY_CACHE_DIR") continue;
                     string before;
