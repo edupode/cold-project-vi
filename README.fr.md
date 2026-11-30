@@ -189,6 +189,8 @@ de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC pr
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
 
+**0.3.55 :** GIVE ALL WEAPONS de F8 ne ferme plus le jeu (une arme à la fois, que de vraies armes).
+
 **0.3.54 :** beaucoup plus de triches dans F8 : n'importe quel véhicule ou arme par son nom, noclip, téléportations, votre
 voiture, heure, météo, ralenti, chaos ([docs/CHEATS.md](docs/CHEATS.md)) ; 3 plantages de plus des RX 9000 corrigés au démarrage.
 

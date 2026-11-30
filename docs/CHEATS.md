@@ -46,7 +46,7 @@ name starting with it. These are not kept for the next start.
 | Section | Line | Keys | What it does |
 |---|---|---|---|
 | PLAYER | NOCLIP (FLY) | Enter, then close F8 | You float and go through walls: **W A S D** move, **Space** up, **Ctrl** down, **Shift** faster. In a vehicle it flies the vehicle. Off, you are put on the ground below. |
-| WEAPONS | GIVE ALL WEAPONS | Enter | Every weapon you can still take, with 9999 rounds. |
+| WEAPONS | GIVE ALL WEAPONS | Enter | Every weapon that still fits your slots, one at a time, with 9999 rounds (7 at home in our test). |
 | WEAPONS | GIVE WEAPON | Left/Right, letters, Enter | One weapon of the game's whole list, by its name, drawn at once. |
 | VEHICLES | SPAWN VEHICLE | Left/Right, letters, Enter | Any vehicle of the game, by its name: it appears beside you a moment later and you are put in it. Get out of your vehicle first. |
 | VEHICLES | FLIP MY CAR UPRIGHT | Enter | Back on its wheels. |

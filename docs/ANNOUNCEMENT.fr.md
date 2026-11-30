@@ -1,13 +1,8 @@
-## Julia's Launcher 0.3.54 est sortie 🎮
+## Julia's Launcher 0.3.55 est sortie 🔧
 
-**Beaucoup plus de triches dans F8**
-Le menu est en sections : PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS. Dans une liste, une lettre saute aux noms qui commencent par elle.
-🚗 **N'importe quel véhicule** du jeu par son nom (327), et tu es dedans · 🔫 **N'importe quelle arme** (131) ou **toutes**, 9999 balles
-🕊️ **Noclip :** vole à travers les murs (WASD, Espace, Ctrl, Maj) · 📍 **Téléportation** au repère de la carte, 10 m devant, ou aux lieux que tu sauvegardes
-🚘 **Ta voiture :** remise sur roues, accélération, aucun dégât · 🌙 **Monde :** heure, temps figé, n'importe quelle météo, ralenti
-💥 **Chaos :** projette les voitures ou les gens autour en l'air, vide la zone
-📄 La liste et les touches : https://github.com/edupode/cold-project-vi/blob/edupode/docs/CHEATS.md
-🔧 **Radeon RX 9000 :** 3 shaders de plus qui plantaient le compilateur d'AMD au démarrage sont écartés, et un nouveau l'est tout seul après son premier plantage.
+**GIVE ALL WEAPONS ne ferme plus le jeu**
+Dans la 0.3.54, il mettait 46 à 64 objets dans l'inventaire d'un coup et le jeu s'arrêtait seul quelques secondes après (dans tous les rapports de ceux qui l'ont utilisé). Maintenant il donne une arme à la fois, seulement celles qui tiennent encore dans tes emplacements, et les listes d'armes laissent de côté ce qui n'en est pas (ballons, appareil photo, détecteur de métaux, œuf de Pâques) et les objets internes sans nom du jeu.
+📄 Les triches de F8 et leurs touches : https://github.com/edupode/cold-project-vi/blob/edupode/docs/CHEATS.md
 
 **Installer**
 🔄 En 0.3.29 ou plus récente, elle s'installe toute seule en 5 minutes jeu fermé ; plus ancienne : télécharge-la une fois (ci-dessous).
