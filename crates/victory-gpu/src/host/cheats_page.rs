@@ -103,6 +103,9 @@ enum T {
     Weather,
     NextWeather,
     Slow,
+    ArmAll,
+    Riot,
+    AttackMe,
     LaunchCars,
     LaunchPeople,
     Clear,
@@ -115,7 +118,7 @@ const SECTIONS: [(&str, &[T]); 6] = [
     ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2)]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
     ("WORLD", &[T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
-    ("CHAOS", &[T::LaunchCars, T::LaunchPeople, T::Clear]),
+    ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::LaunchCars, T::LaunchPeople, T::Clear]),
 ];
 
 /// The next index of a list of `len` (`by` steps, round).
@@ -411,6 +414,9 @@ impl Page {
                 more::step_slow(1);
                 self.note = format!(" GAME SPEED {:.2}X", more::slow());
             }
+            Row::Trainer(T::ArmAll) => self.ask(Ask::ArmEveryone),
+            Row::Trainer(T::Riot) => self.ask(Ask::Riot),
+            Row::Trainer(T::AttackMe) => self.ask(Ask::EveryoneAttacksYou),
             Row::Trainer(T::LaunchCars) => self.ask(Ask::LaunchCars),
             Row::Trainer(T::LaunchPeople) => self.ask(Ask::LaunchPeople),
             Row::Trainer(T::Clear) => self.ask(Ask::ClearArea),
@@ -605,6 +611,9 @@ impl Page {
             }
             T::NextWeather => ("NEXT WEATHER (GAME CHEAT)", "ENTER".to_owned()),
             T::Slow => ("GAME SPEED (SLOW MOTION)", if more::slow_available() { format!("< {:.2}X >", more::slow()) } else { off() }),
+            T::ArmAll => ("ARM EVERYONE AROUND", enter(Ask::ArmEveryone)),
+            T::Riot => ("RIOT: EVERYONE FIGHTS", enter(Ask::Riot)),
+            T::AttackMe => ("EVERYONE ATTACKS YOU", enter(Ask::EveryoneAttacksYou)),
             T::LaunchCars => ("THROW THE CARS AROUND UP", enter(Ask::LaunchCars)),
             T::LaunchPeople => ("THROW THE PEOPLE AROUND UP", enter(Ask::LaunchPeople)),
             T::Clear => ("CLEAR THE AREA", enter(Ask::ClearArea)),

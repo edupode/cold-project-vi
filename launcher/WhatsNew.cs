@@ -19,6 +19,10 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.56",
+            "  •  F8 SPAWN VEHICLE no longer freezes the game: the model is loaded first.",
+            "  •  CHAOS (being tested): arm everyone, riot, everyone attacks you.",
+            "",
             "IN 0.3.55",
             "  •  F8 GIVE ALL WEAPONS no longer closes the game: one weapon at a time, only real weapons.",
             "",
@@ -264,6 +268,10 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.56",
+            "  •  F8 SPAWN VEHICLE ja nao pendura o jogo: o modelo e carregado primeiro.",
+            "  •  CHAOS (em teste): armar todos, motim, todos contra ti.",
+            "",
             "NA 0.3.55",
             "  •  F8 GIVE ALL WEAPONS ja nao fecha o jogo: uma arma de cada vez, so armas a serio.",
             "",
@@ -509,6 +517,10 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.56",
+            "  •  F8 SPAWN VEHICLE ne bloque plus le jeu : le modèle est chargé d'abord.",
+            "  •  CHAOS (en test) : armer tout le monde, émeute, tous contre toi.",
+            "",
             "DANS LA 0.3.55",
             "  •  F8 GIVE ALL WEAPONS ne ferme plus le jeu : une arme à la fois, que de vraies armes.",
             "",

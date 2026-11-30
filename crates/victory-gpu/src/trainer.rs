@@ -192,6 +192,8 @@ pub enum Action {
     /// One entry of the game's cheat-effect table (`image+0x63B6D10`), as its handler runs it (the watch
     /// file's `trainer gamecheat <n>`, to find what entries 0, 1 and 5 do).
     GameCheatEntry(u8),
+    /// An item and a count, as a pickup (the watch file's `trainer additem`).
+    AddItem(u32, i32),
 }
 
 impl Action {
@@ -209,6 +211,7 @@ impl Action {
             Action::RepairCar => &[VEHICLE_REQUEST_FIX, PLAYER_VEHICLE_READ],
             Action::More(a) => a.needs(),
             Action::GameCheatEntry(_) => &[GAME_CHEAT_HEALTH],
+            Action::AddItem(..) => &[INVENTORY_GET],
         }
     }
 }
@@ -376,6 +379,8 @@ pub fn command(words: &[&str]) -> String {
         ["flip"] => act(Action::More(more::Ask::Flip)),
         ["boost"] => act(Action::More(more::Ask::Boost)),
         ["arm"] => act(Action::More(more::Ask::ArmEveryone)),
+        ["riot"] => act(Action::More(more::Ask::Riot)),
+        ["attackme"] => act(Action::More(more::Ask::EveryoneAttacksYou)),
         ["launch", "cars"] => act(Action::More(more::Ask::LaunchCars)),
         ["launch", "people"] => act(Action::More(more::Ask::LaunchPeople)),
         ["clear"] => act(Action::More(more::Ask::ClearArea)),
@@ -395,6 +400,14 @@ pub fn command(words: &[&str]) -> String {
                 None => return "trainer: no such index".to_owned(),
             }
         }
+        ["items", h] => match u32::from_str_radix(h.trim_start_matches("0x"), 16) {
+            Ok(h) => return format!("trainer: items {h:#x}: {}", more::dump_items(h)),
+            Err(_) => return "trainer: items <hex hash>".to_owned(),
+        },
+        ["additem", h, n] => match (u32::from_str_radix(h.trim_start_matches("0x"), 16), n.parse::<i32>()) {
+            (Ok(h), Ok(n)) => act(Action::AddItem(h, n)),
+            _ => return "trainer: additem <hex hash> <count>".to_owned(),
+        },
         ["lists"] => {
             let v: Vec<String> = more::vehicles().iter().take(400).enumerate().map(|(i, v)| format!("{i}:{}", v.1)).collect();
             let w: Vec<String> = more::weapons().iter().enumerate().map(|(i, w)| format!("{i}:{}", w.1)).collect();
@@ -483,6 +496,7 @@ pub fn install(dir: &Path) {
     ];
     let mut broken: Vec<&'static str> = all.iter().chain(more::SITES).filter(|s| !site_matches(base, s)).map(|s| s.name).collect();
     broken.extend(more::slot_broken(base));
+    broken.extend(more::natives_broken(base));
     let all = all.len() + more::SITES.len();
     if broken.is_empty() {
         tracing::warn!(functions = all, "trainer: every game function it uses is where VIper's map says");
@@ -964,6 +978,7 @@ impl Work {
                 note(format!("car {} asked for: it appears beside the player in a moment", i + 1));
             }
             Action::More(a) => more::run(a, ped, now_ms()),
+            Action::AddItem(h, n) => more::add_item_now(ped, h, n),
             Action::GameCheatEntry(n) => {
                 // The table holds the effects' addresses as the image was placed (relocated): one inside
                 // the image's code is called; anything else is not.

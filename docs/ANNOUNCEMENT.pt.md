@@ -1,7 +1,8 @@
-## Julia's Launcher 0.3.55 já saiu 🔧
+## Julia's Launcher 0.3.56 já saiu 🔧
 
-**O GIVE ALL WEAPONS já não fecha o jogo**
-Na 0.3.54 punha 46 a 64 itens no inventário de uma vez e o jogo parava sozinho segundos depois (em todos os relatórios de quem o usou). Agora dá uma arma de cada vez, só as que ainda cabem nos teus espaços, e as listas de armas deixam de fora o que não é arma (bolas, a câmara, o detetor de metais, o ovo da Páscoa) e os itens internos sem nome do jogo.
+**O SPAWN VEHICLE já não pendura o jogo**
+Um veículo que ainda não estava carregado deixava o jogo pendurado (ecrã branco) e fechava-o: o cheat de veículos do jogo esperava pelo modelo numa das suas próprias threads. Agora o modelo é carregado primeiro e o veículo vem quando estiver pronto (testado com o airboat que o pendurou: lá dentro em menos de um segundo).
+🧪 **Novo no CHAOS, ainda em teste:** ARM EVERYONE AROUND, RIOT (as pessoas lutam entre si) e EVERYONE ATTACKS YOU, pelas funções de script do próprio jogo. Correram sem crash; diz-nos o que vês.
 📄 Os cheats do F8 e as teclas: https://github.com/edupode/cold-project-vi/blob/edupode/docs/CHEATS.pt.md
 
 **Instalar**
