@@ -184,6 +184,8 @@ e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC empres
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
 
+**0.3.55:** o GIVE ALL WEAPONS do F8 já não fecha o jogo (uma arma de cada vez, só armas a sério).
+
 **0.3.54:** muitos mais cheats no F8: qualquer veículo ou arma pelo nome, noclip, teleportes, o teu carro, hora, clima,
 câmara lenta, caos ([docs/CHEATS.pt.md](docs/CHEATS.pt.md)); mais 3 crashes no arranque das RX 9000 corrigidos, um novo fica de fora depois do primeiro.
 

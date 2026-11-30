@@ -46,7 +46,7 @@ salta para o nome seguinte que começa por ela. Estes não ficam guardados para 
 | Secção | Linha | Teclas | O que faz |
 |---|---|---|---|
 | PLAYER | NOCLIP (voar) | Enter, depois fecha o F8 | Flutuas e atravessas paredes: **W A S D** movem, **Espaço** sobe, **Ctrl** desce, **Shift** mais rápido. Num veículo voa com o veículo. Ao desligar, ficas no chão por baixo. |
-| WEAPONS | GIVE ALL WEAPONS | Enter | Todas as armas que ainda podes levar, com 9999 balas. |
+| WEAPONS | GIVE ALL WEAPONS | Enter | Todas as armas que ainda cabem nos teus espaços, uma de cada vez, com 9999 balas (7 em casa no nosso teste). |
 | WEAPONS | GIVE WEAPON | Esquerda/Direita, letras, Enter | Uma arma da lista toda do jogo, pelo nome, já na mão. |
 | VEHICLES | SPAWN VEHICLE | Esquerda/Direita, letras, Enter | Qualquer veículo do jogo, pelo nome: aparece ao teu lado num instante e ficas lá dentro. Sai do teu veículo primeiro. |
 | VEHICLES | FLIP MY CAR UPRIGHT | Enter | Volta a ficar nas rodas. |

@@ -19,6 +19,9 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.55",
+            "  •  F8 GIVE ALL WEAPONS no longer closes the game: one weapon at a time, only real weapons.",
+            "",
             "IN 0.3.54",
             "  •  F8: any vehicle (by name, you get in) and any weapon, or all of them.",
             "  •  Noclip, teleport to the map waypoint or saved places, your car flipped or boosted.",
@@ -261,6 +264,9 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.55",
+            "  •  F8 GIVE ALL WEAPONS ja nao fecha o jogo: uma arma de cada vez, so armas a serio.",
+            "",
             "NA 0.3.54",
             "  •  F8: qualquer veiculo (pelo nome, entras nele) e qualquer arma, ou todas.",
             "  •  Noclip, teleporte para o ponto do mapa ou sitios guardados, o carro endireitado ou acelerado.",
@@ -503,6 +509,9 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.55",
+            "  •  F8 GIVE ALL WEAPONS ne ferme plus le jeu : une arme à la fois, que de vraies armes.",
+            "",
             "DANS LA 0.3.54",
             "  •  F8 : n'importe quel véhicule (par son nom, tu montes dedans) et n'importe quelle arme, ou toutes.",
             "  •  Noclip, téléportation au repère de la carte ou aux lieux sauvegardés, ta voiture remise sur roues ou lancée.",

@@ -109,6 +109,17 @@ const WEAPON_MGR_ENABLED: usize = 0x1454;
 const WEAPON_MGR_EQUIP_MODE: usize = 0x49;
 const ITEM_TYPE_WEAPON: u32 = 0xE68A_4A98;
 const HIDDEN_WEAPONS: [u32; 3] = [0x86C4_F67D, 0x0621_0773, 0x3858_6BE1];
+/// Items of the weapons registry that are not weapons, by the name the game shows (a ball, a camera, the
+/// metal detector, an Easter egg), left out of the lists with those that have no name (internal ones) and
+/// UNARMED. (VIper's weapon group, `*(info + 0x10) + 0x2C`, read 0 for every one in a game of 30/11/2026.)
+const NOT_WEAPONS: [&str; 13] = [
+    "UNARMED", "BASKETBALL", "FOOTBALL", "MINI FOOTBALL", "VOLLEYBALL", "CAMERA", "BINOCULARS", "METAL DETECTOR",
+    "FISHING ROD", "GAS CAN", "EASTER EGG", "FLASHLIGHT", "WHEEE DISC",
+];
+/// How often GIVE ALL WEAPONS gives the next one. 46 to 64 given in one call made the game stop itself in a
+/// worker (its fatal-error path at image+0x2215c35, a write to 0) in all three reports of players who used
+/// it (0.3.54, 30/11/2026).
+const GIVE_EVERY_MS: u64 = 300;
 const WEATHER_NAMES: [(u32, &str); 15] = [
     (0x97AA_0A79, "EXTRA SUNNY"),
     (0x36A8_3D84, "CLEAR"),
@@ -518,9 +529,13 @@ fn build_weapons() -> Vec<(u32, String)> {
         }
         let mut label = hash;
         game!(ITEMDEF_NAME_LABEL, fn(u32, *mut u32, u8) -> u8)(hash, &mut label, 0);
-        out.push((hash, text(label).unwrap_or_else(|| format!("WEAPON {hash:08X}"))));
+        if let Some(name) = text(label).filter(|n| !NOT_WEAPONS.contains(&n.as_str())) {
+            out.push((hash, name));
+        }
     }
-    out.sort_by(|a, b| (a.1.starts_with("WEAPON "), &a.1).cmp(&(b.1.starts_with("WEAPON "), &b.1)));
+    out.sort_by(|a, b| a.1.cmp(&b.1));
+    // One of each name (the game has three claw hammers and five golf clubs).
+    out.dedup_by(|a, b| a.1 == b.1);
     out
 }
 
@@ -715,6 +730,9 @@ struct State {
     seat: Option<(u64, u64)>,
     /// Weapons given, to draw once they are in the inventory: whose, which, since when.
     arming: Vec<(usize, u32, u64)>,
+    /// GIVE ALL WEAPONS: the weapons still to give, and (given, when the last was).
+    giving: Vec<u32>,
+    given: (usize, u64),
     /// Noclip's position and its last step.
     noclip: Option<([f32; 3], u64)>,
     weather: Option<u32>,
@@ -733,6 +751,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     teleport: None,
     seat: None,
     arming: Vec::new(),
+    giving: Vec::new(),
+    given: (0, 0),
     noclip: None,
     weather: None,
     clock_applied: false,
@@ -779,6 +799,11 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             }
             allow_weapons(ped);
             let had = find_item(inv, hash) != 0;
+            // One more than the inventory holds is what stopped the game (GIVE ALL in 0.3.54).
+            if !had && !can_take(inv, hash) {
+                note(format!("{}: no free slot for it", name_of_weapon(hash)));
+                return;
+            }
             if !add_weapon(inv, hash) && !had {
                 note(format!("{}: the game refused it (a full slot?)", name_of_weapon(hash)));
                 return;
@@ -799,8 +824,10 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
                 note("the weapons list is not loaded yet: try again in a moment".to_owned());
                 return;
             }
-            let given = list.iter().filter(|&&h| can_take(inv, h) && add_weapon(inv, h)).count();
-            note(format!("{given} weapons given ({AMMO} rounds each); the rest the player has or has no slot for"));
+            // One at a time ([`GIVE_EVERY_MS`]), in [`service`].
+            s.giving = list;
+            s.given = (0, 0);
+            note(format!("giving {} weapons, one at a time...", s.giving.len()));
         }
         Ask::ToWaypoint => {
             let Some((x, y)) = waypoint() else {
@@ -1037,6 +1064,22 @@ pub(super) fn service(ped: usize, now: u64) {
             drawn += 1;
             false
         });
+    }
+    if !s.giving.is_empty() && now.saturating_sub(s.given.1) >= GIVE_EVERY_MS {
+        let inv = inventory(ped);
+        // The next one the player can take (the others are passed over now, not tried).
+        while let Some(h) = s.giving.pop() {
+            if inv != 0 && can_take(inv, h) {
+                if add_weapon(inv, h) {
+                    s.given.0 += 1;
+                }
+                break;
+            }
+        }
+        s.given.1 = now;
+        if s.giving.is_empty() {
+            note(format!("{} weapons given ({AMMO} rounds each); the rest the player has or has no slot for", s.given.0));
+        }
     }
     if now < s.clear_until {
         let keep = ped_vehicle(ped).unwrap_or(0);
