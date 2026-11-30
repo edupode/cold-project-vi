@@ -62,6 +62,8 @@ pub enum Kind {
     Whole,
     /// A 32-bit decimal number (health, armour, coordinates).
     Decimal,
+    /// One byte (a flag, a level 0-255). Table cheats only.
+    Byte,
 }
 
 impl Kind {
@@ -69,6 +71,7 @@ impl Kind {
         match self {
             Kind::Whole => "WHOLE NUMBER",
             Kind::Decimal => "DECIMAL",
+            Kind::Byte => "BYTE",
         }
     }
 
@@ -77,6 +80,7 @@ impl Kind {
         match self {
             Kind::Whole => f64::from(raw as i32),
             Kind::Decimal => f64::from(f32::from_bits(raw)),
+            Kind::Byte => f64::from(raw as u8),
         }
     }
 
@@ -85,6 +89,7 @@ impl Kind {
         match self {
             Kind::Whole => (v.round() as i64).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32 as u32,
             Kind::Decimal => (v as f32).to_bits(),
+            Kind::Byte => v.round().clamp(0.0, 255.0) as u32,
         }
     }
 
@@ -93,6 +98,7 @@ impl Kind {
     fn holds(self, raw: u32, v: f64) -> bool {
         match self {
             Kind::Whole => raw as i32 as i64 == v.round() as i64,
+            Kind::Byte => i64::from(raw as u8) == v.round() as i64,
             Kind::Decimal => {
                 let f = f32::from_bits(raw);
                 f.is_finite() && (f64::from(f) - v).abs() <= 0.5
@@ -103,6 +109,7 @@ impl Kind {
     pub fn shown(self, raw: u32) -> String {
         match self {
             Kind::Whole => (raw as i32).to_string(),
+            Kind::Byte => (raw as u8).to_string(),
             Kind::Decimal => {
                 let f = f32::from_bits(raw);
                 if f.is_finite() { format!("{f:.2}") } else { "?".to_owned() }
@@ -151,7 +158,7 @@ pub fn search() -> &'static Arc<Search> {
 
 /// The title's writable memory: what it took from `xmem` (from 4 GiB up to the top of its 40-bit
 /// window) and its image's writable sections, as (start, length).
-fn title_regions() -> Vec<(usize, usize)> {
+pub(crate) fn title_regions() -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let (base, size) = image();
     // All of the process's writable memory: what the title took from `xmem` (4 GiB to 1 TiB), its heaps
@@ -188,6 +195,21 @@ fn title_regions() -> Vec<(usize, usize)> {
 
 /// Starts a new search for `value` held as `kind` over all the title's memory, on threads of its own.
 pub fn first(kind: Kind, value: f64) {
+    first_with(kind, value, value, MOST);
+}
+
+/// A search for any value of `kind` from `lo` to `hi` (a value not known: health shown as a bar), keeping up to
+/// `most` places; narrowed by how it moves (up, down, unchanged).
+pub fn first_range(kind: Kind, lo: f64, hi: f64) {
+    first_with(kind, lo, hi, RANGE_MOST);
+}
+
+/// At most this many places for a range search (12 bytes each).
+pub const RANGE_MOST: usize = 24_000_000;
+
+fn first_with(kind: Kind, lo: f64, hi: f64, most: usize) {
+    let value = lo;
+    let exact = lo == hi;
     let s = search().clone();
     if s.running.swap(true, Ordering::AcqRel) {
         return;
@@ -213,14 +235,20 @@ pub fn first(kind: Kind, value: f64) {
                             let Some(&(start, len)) = regions.get(i) else { break };
                             let mut off = 0;
                             while off < len {
-                                if total.load(Ordering::Relaxed) > MOST {
+                                if total.load(Ordering::Relaxed) > most {
                                     break;
                                 }
                                 let n = (len - off).min(buffer.len());
                                 if read(start + off, &mut buffer[..n]) {
                                     for (j, c) in buffer[..n].chunks_exact(4).enumerate() {
                                         let raw = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
-                                        if kind.holds(raw, value) {
+                                        let fits = if exact {
+                                            kind.holds(raw, value)
+                                        } else {
+                                            let v = kind.value(raw);
+                                            v.is_finite() && (lo..=hi).contains(&v)
+                                        };
+                                        if fits {
                                             at.push(start + off + j * 4);
                                             was.push(raw);
                                         }
@@ -235,7 +263,7 @@ pub fn first(kind: Kind, value: f64) {
                     });
                 }
             });
-            let too_many = total.load(Ordering::Relaxed) > MOST;
+            let too_many = total.load(Ordering::Relaxed) > most;
             let mut found = Found { kind: Some(kind), too_many, ..Found::default() };
             if !too_many {
                 for (a, w) in parts.into_inner().unwrap_or_else(|e| e.into_inner()) {
@@ -243,7 +271,7 @@ pub fn first(kind: Kind, value: f64) {
                     found.was.extend(w);
                 }
             }
-            tracing::info!(kind = kind.name(), value, places = found.at.len(), too_many, mb = all >> 20, "cheats: search");
+            tracing::info!(kind = kind.name(), lo, hi, places = found.at.len(), too_many, mb = all >> 20, "cheats: search");
             *lock(&s.found) = found;
             s.running.store(false, Ordering::Release);
         })
@@ -318,6 +346,144 @@ pub fn now(at: usize) -> Option<u32> {
     read(at, &mut b).then(|| u32::from_le_bytes(b))
 }
 
+/// A cheat of the table (`cheats.txt` in the mods folder): a name, how its value is held, and where, as a
+/// path from the title's image that stays the same from one game to the next.
+///
+/// A line: `name | whole|decimal|byte | address [| value]`, `#` starts a comment. The address is
+/// `image+offset` (hexadecimal), `[...]` reads the 8-byte pointer there, `+offset` adds:
+/// `[[image+4A1B2C0]+18]+40`. A line with a value is a switch: ON writes the value every frame.
+#[derive(Clone, Debug)]
+pub struct Cheat {
+    pub name: String,
+    pub kind: Kind,
+    pub path: Path,
+    pub value: Option<f64>,
+    /// Written every frame while frozen (Left/Right in the menu, or ON for a switch).
+    pub frozen: Option<u32>,
+}
+
+/// Where a cheat's value is: `image`, a number, a pointer read (`[..]`), plus offsets.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Path {
+    Image,
+    At(usize),
+    Read(Box<Path>),
+    Add(Box<Path>, i64),
+}
+
+impl Path {
+    /// Parses `[[image+4A1B2C0]+18]+40` (offsets hexadecimal, `0x` allowed).
+    pub fn parse(text: &str) -> Option<Path> {
+        let t: String = text.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
+        let (p, rest) = Self::term(&t)?;
+        rest.is_empty().then_some(p)
+    }
+
+    fn term(t: &str) -> Option<(Path, &str)> {
+        let (mut p, mut rest) = if let Some(r) = t.strip_prefix('[') {
+            let (inner, r) = Self::term(r)?;
+            (Path::Read(Box::new(inner)), r.strip_prefix(']')?)
+        } else if let Some(r) = t.strip_prefix("image") {
+            (Path::Image, r)
+        } else {
+            let (n, r) = Self::number(t)?;
+            (Path::At(n as usize), r)
+        };
+        loop {
+            let sign = match rest.chars().next() {
+                Some('+') => 1,
+                Some('-') => -1,
+                _ => return Some((p, rest)),
+            };
+            let (n, r) = Self::number(&rest[1..])?;
+            p = Path::Add(Box::new(p), sign * n as i64);
+            rest = r;
+        }
+    }
+
+    fn number(t: &str) -> Option<(u64, &str)> {
+        let t = t.strip_prefix("0x").unwrap_or(t);
+        let end = t.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(t.len());
+        Some((u64::from_str_radix(&t[..end], 16).ok()?, &t[end..]))
+    }
+
+    /// The address now (`None`: a pointer on the way is unreadable or null).
+    pub fn resolve(&self) -> Option<usize> {
+        match self {
+            Path::Image => Some(image().0).filter(|&b| b != 0),
+            Path::At(a) => Some(*a),
+            Path::Read(p) => {
+                let at = p.resolve()?;
+                let mut b = [0u8; 8];
+                read(at, &mut b).then(|| u64::from_le_bytes(b) as usize).filter(|&v| v > 0x10000)
+            }
+            Path::Add(p, n) => Some(p.resolve()?.wrapping_add(*n as usize)),
+        }
+    }
+}
+
+/// Reads a table: its cheats, and a note for each line not understood.
+pub fn parse_table(text: &str) -> (Vec<Cheat>, Vec<String>) {
+    let (mut out, mut bad) = (Vec::new(), Vec::new());
+    for (n, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let f: Vec<&str> = line.split('|').map(str::trim).collect();
+        let kind = match f.get(1).map(|k| k.to_ascii_lowercase()).as_deref() {
+            Some("whole" | "int") => Some(Kind::Whole),
+            Some("decimal" | "float") => Some(Kind::Decimal),
+            Some("byte") => Some(Kind::Byte),
+            _ => None,
+        };
+        match (f.first(), kind, f.get(2).and_then(|p| Path::parse(p))) {
+            (Some(name), Some(kind), Some(path)) if !name.is_empty() => out.push(Cheat {
+                name: name.to_ascii_uppercase(),
+                kind,
+                path,
+                value: f.get(3).and_then(|v| v.parse().ok()),
+                frozen: None,
+            }),
+            _ => bad.push(format!("line {}: {line}", n + 1)),
+        }
+    }
+    (out, bad)
+}
+
+pub fn table() -> MutexGuard<'static, Vec<Cheat>> {
+    static T: Mutex<Vec<Cheat>> = Mutex::new(Vec::new());
+    lock(&T)
+}
+
+/// Loads `cheats.txt` from `dir` (the mods folder), if there is one.
+pub fn load_table(dir: &std::path::Path) {
+    let path = dir.join("cheats.txt");
+    let Ok(text) = std::fs::read_to_string(&path) else { return };
+    let (cheats, bad) = parse_table(&text);
+    for b in &bad {
+        tracing::warn!(path = %path.display(), "cheats table: not understood, {b}");
+    }
+    tracing::warn!(path = %path.display(), cheats = cheats.len(), "cheats table: loaded");
+    *table() = cheats;
+}
+
+/// The bytes a value of `kind` takes (1 for a byte, else 4).
+pub fn width(kind: Kind) -> usize {
+    if kind == Kind::Byte { 1 } else { 4 }
+}
+
+/// Writes `raw` as `kind` at `at`.
+pub fn put(at: usize, kind: Kind, raw: u32) -> bool {
+    write(at, &raw.to_le_bytes()[..width(kind)])
+}
+
+/// The value of `kind` at `at` now.
+pub fn get(at: usize, kind: Kind) -> Option<u32> {
+    let mut b = [0u8; 4];
+    read(at, &mut b[..width(kind)]).then(|| u32::from_le_bytes(b))
+}
+
 /// A line a mod added to the menu: a switch (on or off) or an action.
 pub struct ModLine {
     pub name: String,
@@ -354,9 +520,19 @@ fn frame_calls() -> MutexGuard<'static, Vec<FrameCall>> {
 /// Every frame, on the presenting thread: the frozen values written again, and the mods' calls.
 pub fn frame() {
     probe();
+    probe_values();
+    probe_watch();
+    crate::cheatwatch::commands();
     for k in kept().iter() {
         if let Some(raw) = k.frozen {
             write(k.at, &raw.to_le_bytes());
+        }
+    }
+    for c in table().iter() {
+        if let Some(raw) = c.frozen
+            && let Some(at) = c.path.resolve()
+        {
+            put(at, c.kind, raw);
         }
     }
     let calls: Vec<FrameCall> = frame_calls().clone();
@@ -440,25 +616,6 @@ pub fn mod_api() -> ModApi {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_value_is_found_and_narrowed_in_our_own_memory() {
-        // A heap value stands in for the title's: searched in its region alone.
-        let v: Box<[u32; 4]> = Box::new([0x1357_9bdf, 777_777, 5, 777_777]);
-        let at = v.as_ptr() as usize;
-        assert!(Kind::Whole.holds(v[1], 777_777.0));
-        assert!(Kind::Decimal.holds(99.7f32.to_bits(), 100.0));
-        assert!(!Kind::Decimal.holds(f32::NAN.to_bits(), 100.0));
-        assert_eq!(now(at + 4), Some(777_777));
-        assert!(write(at + 8, &6u32.to_le_bytes()));
-        assert_eq!(v[2], 6);
-        assert_eq!(Kind::Whole.raw(-3.0) as i32, -3);
-        assert_eq!(Kind::Decimal.shown(1.5f32.to_bits()), "1.50");
-    }
-}
 
 /// A diagnostics probe for the title's positions (`VICTORY_CHEATS_PROBE=position`, with
 /// `VICTORY_CHEATS_PROBE_AT=still1,still2,moving1,moving2,..` in seconds since the first frame): every 16-byte
@@ -650,6 +807,8 @@ pub fn probe() {
             while set.len() > 1 && tests < 120 {
                 let chunk = set.len().div_ceil(n);
                 let mut dropped = false;
+                // (n shrinks only right before the break.)
+                #[allow(clippy::mut_range_bound)]
                 for c in 0..n {
                     let (lo, hi) = (c * chunk, ((c + 1) * chunk).min(set.len()));
                     if lo >= hi {
@@ -699,4 +858,226 @@ pub fn probe() {
             tracing::warn!("cheats probe: done");
         })
         .ok();
+}
+
+/// A diagnostics probe for whole numbers the HUD shows (`VICTORY_CHEATS_PROBE=values`,
+/// `VICTORY_CHEATS_PROBE_VALUES=2930,272`, `VICTORY_CHEATS_PROBE_AT=<seconds since the process started>`,
+/// `VICTORY_KEYS_FILE=<file>`): every 4-byte place holding one of the values is found; then, a group of
+/// `GROUP` at a time, each place of the group is written `100000 + its number`, the D-pad's Down is pressed
+/// (the HUD shows the money), and the old values are written back. The number a picture of the HUD shows
+/// names the place (the log lists them).
+pub fn probe_values() {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if std::env::var("VICTORY_CHEATS_PROBE").as_deref() != Ok("values") || STARTED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let values: Vec<i32> = std::env::var("VICTORY_CHEATS_PROBE_VALUES").unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    let at: u64 = std::env::var("VICTORY_CHEATS_PROBE_AT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(230);
+    let keys = std::env::var_os("VICTORY_KEYS_FILE").map(std::path::PathBuf::from);
+    let created = {
+        use windows_sys::Win32::Foundation::FILETIME;
+        use windows_sys::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+        use windows_sys::Win32::System::Threading::GetProcessTimes;
+        let z = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+        let (mut c, mut a, mut b, mut d, mut now) = (z, z, z, z, z);
+        // SAFETY: our own process; room for the answers.
+        let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut a, &mut b, &mut d) } != 0;
+        // SAFETY: room for the answer.
+        unsafe { GetSystemTimeAsFileTime(&mut now) };
+        let t = |f: FILETIME| (u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime);
+        let ago = if ok { std::time::Duration::from_nanos(t(now).saturating_sub(t(c)) * 100) } else { std::time::Duration::ZERO };
+        std::time::Instant::now().checked_sub(ago).unwrap_or_else(std::time::Instant::now)
+    };
+    std::thread::Builder::new()
+        .name("cheats values probe".into())
+        .spawn(move || {
+            let group_size: usize = std::env::var("VICTORY_CHEATS_PROBE_GROUP").ok().and_then(|v| v.parse().ok()).unwrap_or(25);
+            let show_key = std::env::var("VICTORY_CHEATS_PROBE_SHOW").unwrap_or_else(|_| "M".to_owned());
+            let due = created + std::time::Duration::from_secs(at);
+            if let Some(d) = due.checked_duration_since(std::time::Instant::now()) {
+                std::thread::sleep(d);
+            }
+            let press = |key: &str| {
+                if let Some(path) = &keys {
+                    use std::io::Write;
+                    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                        let _ = writeln!(f, "{key}");
+                    }
+                }
+            };
+            let regions = title_regions();
+            let mut buffer = vec![0u8; 4 << 20];
+            let mut found: Vec<(usize, i32)> = Vec::new();
+            for &(start, len) in &regions {
+                let mut off = 0;
+                while off < len && found.len() < 200_000 {
+                    let n = (len - off).min(buffer.len());
+                    if read(start + off, &mut buffer[..n]) {
+                        for (j, c) in buffer[..n].chunks_exact(4).enumerate() {
+                            let v = i32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+                            if values.contains(&v) {
+                                found.push((start + off + j * 4, v));
+                            }
+                        }
+                    }
+                    off += n;
+                }
+            }
+            let (image_base, image_size) = image();
+            for v in &values {
+                tracing::warn!(value = v, places = found.iter().filter(|f| f.1 == *v).count(), "cheats values probe: found");
+            }
+            // The rarest value first.
+            let mut order = values.clone();
+            order.sort_by_key(|v| found.iter().filter(|f| f.1 == *v).count());
+            let mut number = 0usize;
+            for v in order {
+                // Not the image's own data: the game keeps its numbers in its heaps, and writing the image's ones
+                // stopped it (+0x4e999da, a run of 29/11/2026).
+                let places: Vec<usize> = found.iter().filter(|f| f.1 == v && !(image_base..image_base + image_size).contains(&f.0)).map(|f| f.0).collect();
+                tracing::warn!(value = v, places = places.len(), "cheats values probe: outside the image");
+                for (g, group) in places.chunks(group_size).enumerate().take(70) {
+                    let first = number;
+                    let mut old = Vec::new();
+                    for &a in group {
+                        if let Some(raw) = now(a)
+                            && raw as i32 == v
+                        {
+                            write(a, &(100_000 + number as i32).to_le_bytes());
+                            old.push((a, raw));
+                        }
+                        let shown = if (image_base..image_base + image_size).contains(&a) { format!("image+{:#x}", a - image_base) } else { format!("{a:#x}") };
+                        tracing::warn!("cheats values probe: number {} = {} (value {v})", 100_000 + number, shown);
+                        number += 1;
+                    }
+                    tracing::warn!(value = v, group = g, from = 100_000 + first, to = 100_000 + number - 1, "cheats values probe: written, showing the HUD");
+                    std::thread::sleep(std::time::Duration::from_millis(400));
+                    // The map (M) reads the money when it opens; it is closed again after the picture.
+                    press(&format!("{show_key} 0.3"));
+                    std::thread::sleep(std::time::Duration::from_millis(2600));
+                    if show_key == "M" {
+                        press("M 0.3");
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    for (a, raw) in old {
+                        // Back only where the game did not change it meanwhile.
+                        if now(a).is_some_and(|r| r as i32 >= 100_000) {
+                            write(a, &raw.to_le_bytes());
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                }
+            }
+            tracing::warn!("cheats values probe: done");
+        })
+        .ok();
+}
+
+/// A diagnostics probe that watches whole numbers while the player changes them in the game
+/// (`VICTORY_CHEATS_PROBE=watch`, `VICTORY_CHEATS_PROBE_VALUES=272,2930`, `VICTORY_CHEATS_PROBE_AT=<s>`): every
+/// 4-byte place holding one of the values is read again each second; a place that changes is logged with its
+/// old and new value, and one that changes more than 3 times (a counter, a timer) is dropped as noise. The
+/// money is the place that took the value the HUD shows after the player spent or stored some.
+pub fn probe_watch() {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if std::env::var("VICTORY_CHEATS_PROBE").as_deref() != Ok("watch") || STARTED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let values: Vec<i32> = std::env::var("VICTORY_CHEATS_PROBE_VALUES").unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect();
+    let at: u64 = std::env::var("VICTORY_CHEATS_PROBE_AT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(200);
+    let start = std::time::Instant::now();
+    std::thread::Builder::new()
+        .name("cheats watch probe".into())
+        .spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(at.saturating_sub(start.elapsed().as_secs())));
+            let regions = title_regions();
+            let mut buffer = vec![0u8; 4 << 20];
+            let mut places: Vec<(usize, i32, u8)> = Vec::new();
+            for &(s0, len) in &regions {
+                let mut off = 0;
+                while off < len {
+                    let n = (len - off).min(buffer.len());
+                    if read(s0 + off, &mut buffer[..n]) {
+                        for (j, c) in buffer[..n].chunks_exact(4).enumerate() {
+                            let v = i32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+                            if values.contains(&v) {
+                                places.push((s0 + off + j * 4, v, 0));
+                            }
+                        }
+                    }
+                    off += n;
+                }
+            }
+            let (image_base, image_size) = image();
+            let shown = |a: usize| if (image_base..image_base + image_size).contains(&a) { format!("image+{:#x}", a - image_base) } else { format!("{a:#x}") };
+            tracing::warn!(places = places.len(), "cheats watch: watching (spend or store money now)");
+            let mut tick = 0u64;
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                tick += 1;
+                let mut changed = Vec::new();
+                for p in places.iter_mut() {
+                    let Some(raw) = now(p.0) else { p.2 = 9; continue };
+                    let v = raw as i32;
+                    if v != p.1 {
+                        p.2 = p.2.saturating_add(1);
+                        if p.2 <= 3 {
+                            changed.push((p.0, p.1, v, p.2));
+                        }
+                        p.1 = v;
+                    }
+                }
+                places.retain(|p| p.2 <= 3);
+                if changed.len() > 60 {
+                    tracing::warn!(changed = changed.len(), left = places.len(), "cheats watch: a burst of changes (noise), not listed");
+                } else {
+                    for (a, old, new, times) in changed {
+                        tracing::warn!("cheats watch: {} {old} -> {new} (change {times})", shown(a));
+                    }
+                }
+                if tick.is_multiple_of(30) {
+                    tracing::warn!(left = places.len(), "cheats watch: still watching");
+                }
+            }
+        })
+        .ok();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_line_is_read_and_its_path_followed() {
+        let (cheats, bad) = parse_table("# money\nMoney | whole | [[image+10]+8]-4\nInfinite health | decimal | 0x2000 | 200\nbroken | what | image\n");
+        assert_eq!(bad.len(), 1);
+        assert_eq!(cheats.len(), 2);
+        assert_eq!(cheats[0].name, "MONEY");
+        let image_10 = Path::Add(Box::new(Path::Image), 0x10);
+        let inner = Path::Add(Box::new(Path::Read(Box::new(image_10))), 8);
+        assert_eq!(cheats[0].path, Path::Add(Box::new(Path::Read(Box::new(inner))), -4));
+        assert_eq!(cheats[1].value, Some(200.0));
+        // A chain in our own memory: a pointer to a pointer to a value.
+        let value: Box<u32> = Box::new(1234);
+        let inner: Box<usize> = Box::new(&*value as *const u32 as usize - 8);
+        let outer: Box<usize> = Box::new(&*inner as *const usize as usize);
+        let path = Path::parse(&format!("[[{:x}]]+8", &*outer as *const usize as usize)).unwrap();
+        assert_eq!(path.resolve().and_then(|a| get(a, Kind::Whole)), Some(1234));
+        assert_eq!(Path::parse("[image+10"), None);
+    }
+
+    #[test]
+    fn a_value_is_found_and_narrowed_in_our_own_memory() {
+        // A heap value stands in for the title's: searched in its region alone.
+        let v: Box<[u32; 4]> = Box::new([0x1357_9bdf, 777_777, 5, 777_777]);
+        let at = v.as_ptr() as usize;
+        assert!(Kind::Whole.holds(v[1], 777_777.0));
+        assert!(Kind::Decimal.holds(99.7f32.to_bits(), 100.0));
+        assert!(!Kind::Decimal.holds(f32::NAN.to_bits(), 100.0));
+        assert_eq!(now(at + 4), Some(777_777));
+        assert!(write(at + 8, &6u32.to_le_bytes()));
+        assert_eq!(v[2], 6);
+        assert_eq!(Kind::Whole.raw(-3.0) as i32, -3);
+        assert_eq!(Kind::Decimal.shown(1.5f32.to_bits()), "1.50");
+    }
 }

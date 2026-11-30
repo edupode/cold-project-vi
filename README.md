@@ -2,7 +2,7 @@
 
 <img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=edupode%20remake%20%E2%80%94%20GTA%20VI%20(Xbox%20Series)%20on%20an%20RTX%20laptop&descAlignY=58&animation=fadeIn" alt="Cold Project VI - edupode remake" width="100%"/>
 
-<a href="#where-it-stands"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=FF5FA2&center=true&vCenter=true&width=680&lines=Open+world+22-26+fps%2C+cutscenes+35%2B%2C+menus+60;NVIDIA+Smooth+Motion+set+up+for+you;Pipelines+loaded+before+the+game+opens;VI+Launcher%3A+one+window+to+build+and+play;Missions+playable%2C+long+sessions+without+crashes" alt="animation"/></a>
+<a href="#where-it-stands"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=FF5FA2&center=true&vCenter=true&width=680&lines=0.3.53%3A+F8+cheats+and+mods;Open+world+22-26+fps%2C+cutscenes+35%2B%2C+menus+60;NVIDIA+Smooth+Motion+set+up+for+you;Pipelines+loaded+before+the+game+opens;VI+Launcher%3A+one+window+to+build+and+play;Missions+playable%2C+long+sessions+without+crashes" alt="animation"/></a>
 
 <p>
   <a href="#quick-start-julias-launcher"><img src="https://img.shields.io/badge/%F0%9F%8E%AE%20Julia%27s%20Launcher-start%20here-ff5fa2?style=for-the-badge" alt="Julia's Launcher"/></a>
@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/RAM-~20%20GB-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
+  <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
   <img src="https://img.shields.io/badge/Rust-pinned-B7410E?style=flat-square&logo=rust" alt="Rust"/>
   <img src="https://img.shields.io/badge/license-GPL--3.0-845ec2?style=flat-square" alt="GPL-3.0"/>
 </p>
@@ -60,7 +61,25 @@ GTA VI from **your own Xbox Series dump**, on Windows, through [VIctory](https:/
 (this branch: the cgbj build with the VIctory-NVIDIA lighting and many changes of our own). **No game files are
 included.**
 
-### What's new on this branch (28/11/2026)
+### What's new (30/11/2026, 0.3.53)
+
+- **F8 cheats (0.3.53):** a trainer at the top of the F8 menu: invincible, infinite ammo, infinite stamina, never wanted,
+  run speed 1x-2x, heal now, wanted stars, allow weapons; and the game's own cheats (health + armour + car, next weather,
+  8 cars, repair my car). What you switch on stays on next time. Keys and limits: [docs/CHEATS.md](docs/CHEATS.md).
+- **Mods (0.3.51-0.3.53):** a `mods` folder beside victory.exe for DLL mods, and `cheats.txt` for named values that F8
+  lists in its CHEATS section (this repository's has Jason's health). F8's memory search finds a value, sets it or
+  freezes it, and **W** shows which instructions write it: [docs/MODS.md](docs/MODS.md).
+- **Radeon (0.3.53):** objects that vanished are back (the game's instance lists that do not start on 16 bytes are
+  read whole; Whiplash's fix), on by itself on Radeon.
+- **Reports (0.3.52):** Numpad 1-9 marks a problem and takes a picture; Report a problem is one window with one Send
+  button; Hardware & ID shows FPS by card series and by frame generation, measured only while you play.
+- **FPS and starts (0.3.48-0.3.51):** Modest PC and Ultra Low back at 540p, VIctory frame generation up to 4X, the ray
+  tracing shaders only with F1's RAY TRACING, the decal defrag and heat haze left out; no more start crash when a
+  torrent client or antivirus holds a game file open, or on the Radeon RX 9000.
+- **101 FPS indoors:** on 30/11 the author's RTX 5070 Ti laptop showed 101 FPS on the overlay in a gun shop with 0.3.53.
+  The open world figures below were measured earlier.
+
+### Earlier on this branch (28/11/2026)
 
 - **The VIctory-NVIDIA fork merged in** ([trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) and its
   contributors; their commits keep their authors): DLSS Frame Generation and AMD FSR 3 frame generation through NVIDIA
@@ -182,6 +201,10 @@ off, F1's FIX STRETCHED FACES turns it on. A DLSS model saved by another launche
 fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card, same picture and FPS.
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
+
+**0.3.53:** a cheats trainer in F8: invincible, infinite ammo and stamina, never wanted, run speed, heal, wanted stars,
+the game's own health, weather and car cheats; switches kept for the next game. The full list and keys: [docs/CHEATS.md](docs/CHEATS.md).
+Radeon cards: the fix for objects that vanished (Whiplash's), on by itself.
 
 **0.3.52:** a picture with each problem mark (Numpad 1-9), up to 3 in a report, a simpler Report a problem window, FPS by card series
 and frame generation on Hardware & ID.
@@ -374,6 +397,9 @@ to capture the mouse (Alt/F1 releases it). **F** enters vehicles and switches W/
 beep); in aircraft hold **W** (throttle) and **K** (nose up) to take off, **I** for nose down. Full table:
 the launcher's Controls tab or [docs/GUIDE-30FPS.md](docs/GUIDE-30FPS.md).
 
+In the game: **F1** settings, **F2** controls, **F3** stats, **F4** free mouse, **F5** help, **F6** questions,
+**F7** hides the key list, **F8** cheats ([docs/CHEATS.md](docs/CHEATS.md)), **Numpad 1-9** marks a problem.
+
 ## Before and after
 
 | | Before (cgbj on this laptop) | Now (Julia's Launcher, Recommended) |
@@ -393,11 +419,13 @@ the pipelines it used for the next one, so later runs start much faster.
 
 **Is a controller supported?** Yes, an Xbox controller connected to the PC replaces the keyboard and mouse.
 
-**Can it generate more frames, like DLSS Frame Generation?** DLSS FG needs the game's motion vectors, depth
-and a picture without the HUD, and VIctory cannot yet tell those apart among the game's buffers. NVIDIA
-**Smooth Motion** is the same idea done by the driver from the finished picture (2x), and the launcher turns
-it on for you. Tools such as Lossless Scaling can make 3x-4x from any window, but from a base of ~22 FPS that
-adds visible lag and artefacts: the real gains still come from the CPU work per frame.
+**Can it generate more frames, like DLSS Frame Generation?** Yes, on the Play page: NVIDIA Smooth Motion, DLSS
+Frame Generation (RTX 40/50; RTX 20/30 with MFG Unlocker), FSR 3, VIctory frame generation up to 4X, and AMD Fluid
+Motion Frames on Radeon. From a base of ~22 FPS generated frames add lag: the real gains still come from the CPU
+work per frame.
+
+**Are there cheats?** Yes: **F8** in the game (invincible, infinite ammo, never wanted, the game's own cheats and more).
+Money is not one yet: the game keeps it encoded. See [docs/CHEATS.md](docs/CHEATS.md).
 
 **Why black or flat objects even on a strong PC?** Two causes: textures that have not reached the card yet
 (the game's memory is copied to the card by the CPU, and video memory runs out: the Performance page and the
@@ -415,8 +443,10 @@ video memory reserve help), and the `_Tiled` volumetrics shader, still being fix
   frame, which can be replayed on WARP (`VICTORY_REPLAY_WARP=1`) as one wave of 64 and as two of 32 to find
   the instruction where the two disagree. (Fixed: on recent Windows builds D3D12Core swaps a command list's
   method table when it is closed, which made the recorder crash at start.)
-- Known problems: stretched bodies for a frame or two ("spaghetti"), rainbow faces now and then, black
-  flickers on characters, no ray tracing.
+- Cheats (F8, 0.3.53): tested at home with one save; outdoors, with Lucia and in later missions still to be checked.
+- Ray tracing: only with F1's RAY TRACING (better light, about a third fewer FPS).
+- Known problems: stretched bodies for a frame or two ("spaghetti"; F1's FIX STRETCHED FACES, at a cost in FPS),
+  rainbow faces now and then, black flickers on characters.
 
 More: [docs/GUIDE-30FPS.md](docs/GUIDE-30FPS.md) (English guide and what each setting does),
 [docs/LUZ-24FPS.md](docs/LUZ-24FPS.md) (Portuguese notes), [docs/replay.md](docs/replay.md) (frame recorder).

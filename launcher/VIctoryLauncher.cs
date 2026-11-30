@@ -2106,6 +2106,10 @@ namespace VIctoryLauncher
             // reset device says which list and command it stopped in. 0.3.25's reports: 20 Radeon games (RX 6600-7900)
             // ended in DXGI_ERROR_DEVICE_RESET with "no breadcrumbs", nothing to go on.
             if (hasRadeon && !hasNvidia) set("VICTORY_D3D12_DRED", "light");
+            // Radeon cards: objects that vanished (fences, props) were the title's instance lists that begin off 16
+            // bytes, read as zeros through structured views; made raw and moved up to their first byte instead
+            // (the Whiplash contribution's fix, Ancient-Souzou, RX 7900 XTX, 27-29/11/2026).
+            if (hasRadeon && !hasNvidia) set("VICTORY_RAW_UNALIGNED", "1");
             // The NVIDIA fork's lighting, and the one wave64 water program that translates right.
             set("VICTORY_BVH_MISS", "1");
             set("VICTORY_AMBIENT_AIR", "1.5");

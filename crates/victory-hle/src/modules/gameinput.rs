@@ -85,8 +85,8 @@ const POLL: Duration = Duration::from_millis(8);
 /// vehicles and interacts (Y), Space jumps (A), Ctrl/C crouches or rests (B),
 /// R hits (X), Q takes cover (RB), Tab is the inventory (LB), M the map
 /// (View), V looks back (R3), arrows the D-pad. Sticks: W/A/S/D left, the
-/// mouse ([`MOUSE_LOOK`]) or I/J/K/L right; the right mouse button aims (LT),
-/// the left one shoots (RT). F (enter, leave) and Caps Lock switch to and from
+/// mouse ([`MOUSE_LOOK`]) or I/J/K/L right; the right mouse button (or Z) aims
+/// (LT), the left one (or G) shoots (RT). F (enter, leave) and Caps Lock switch to and from
 /// the vehicle scheme ([`VEHICLE`]): W/S accelerate and brake (RT/LT), the
 /// left button shoots (RB).
 const FALLBACK_BUTTONS: [(u8, u32); 24] = [
@@ -225,7 +225,8 @@ fn fallback(keys: &[KeyState]) -> PadState {
         }
         (f32::max(on(b'S'), on(b'Z')), f32::max(on(b'W'), on(b'C')))
     } else {
-        (f32::max(on(b'Z'), button(2)), button(1))
+        // G shoots too (RT): a key for it, for scripts that drive the game without the mouse.
+        (f32::max(on(b'Z'), button(2)), f32::max(button(1), on(b'G')))
     };
     // In vehicles W/S are the throttle alone: on the stick they also pushed
     // an aircraft's nose down, so it never left the ground. The nose goes up
@@ -1433,6 +1434,8 @@ mod host {
             "Right" => 0x27,
             // Caps Lock: the keyboard's driving scheme (W the throttle), as a player switches it.
             "Caps" => 0x14,
+            // The pad's A in menus (the stand-in pad's table maps it as the keyboard's Space).
+            "Space" => 0x20,
             k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => k.as_bytes()[0].to_ascii_uppercase(),
             _ => return None,
         })

@@ -3594,7 +3594,12 @@ impl HostHeap {
                     return None;
                 }
                 let twin = twinned(&view);
-                let kept = make_twinned(&view, views.slot(at), Some(views.slot(at + 1)))?;
+                // (Slots of this thread's own heap the card does not see: a
+                // raw view there may be moved, as in the staged ones.)
+                LISTED_SLOTS.with(|s| s.set([views.slot(at).ptr, views.slot(at + 1).ptr]));
+                let kept = make_twinned(&view, views.slot(at), Some(views.slot(at + 1)));
+                LISTED_SLOTS.with(|s| s.set([0, 0]));
+                let kept = kept?;
                 let stride_word = view_stride_word(&view);
                 let listed = Listed {
                     kind: crate::draw::view_kind(&view),
@@ -4553,6 +4558,56 @@ fn raw_window(offset: u64, first: u64, count: u32, stride: u32) -> Option<(u64, 
         .flatten()
 }
 
+/// [`raw_window`] of a view whose bytes begin off 16 (on 4): the raw view
+/// from the 16 bytes below (first dword, dwords) and the bytes it must be
+/// moved up by ([`move_raw`]). None where `raw_window` has one, or for bytes
+/// not on whole dwords.
+fn raw_window_below(offset: u64, first: u64, count: u32, stride: u32) -> Option<(u64, u32, u32)> {
+    if stride == 0 {
+        return None;
+    }
+    let start = first.checked_mul(u64::from(stride))?.checked_add(offset)?;
+    let bytes = u64::from(count) * u64::from(stride);
+    let by = start % 16;
+    if by == 0 || !start.is_multiple_of(4) || !bytes.is_multiple_of(4) {
+        return None;
+    }
+    let dwords = u32::try_from((bytes + by) / 4).ok()?;
+    Some(((start - by) / 4, dwords, by as u32))
+}
+
+/// `VICTORY_RAW_UNALIGNED=1` (off unless asked; the launcher's AMD profile asks): a
+/// structured buffer view whose bytes do not begin on 16 is made raw from the
+/// 16 bytes below and its descriptor moved up to its first byte ([`move_raw`]),
+/// instead of staying structured. Translated shaders read untyped buffers raw,
+/// and a raw read through a structured view gives zeros on the RX 7900 XTX too:
+/// the title's per-frame instance lists (`s1+48` of the world-object mesh
+/// programs) begin on 4 bytes, and every list off 16 read as zeros, all its
+/// instances drawn as instance 0 with fade 0: objects vanished (2026-11-27:
+/// 81 of 81 draws, null exactly when off 16). Ported from the Whiplash
+/// contribution (Ancient-Souzou/Whiplash-Contribution, 29/11/2026).
+fn raw_unaligned() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_RAW_UNALIGNED").is_some_and(|v| v == "1"))
+}
+
+thread_local! {
+    /// The slots [`HostHeap::make_listed`] is making now (view, twin), in this
+    /// thread's [`ListViews`] heap: no card reads them.
+    static LISTED_SLOTS: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0, 0]) };
+}
+
+/// Whether a raw view at `at` (`which` 0: a view, 1: its twin) may be moved
+/// ([`move_raw`]): a slot of this thread's own that no card reads.
+fn movable(at: D3D12_CPU_DESCRIPTOR_HANDLE, which: u32) -> bool {
+    staged(false, which).is_some_and(|s| s.ptr == at.ptr)
+        // (Only with the switch, so that it alone changes what is made.)
+        || raw_unaligned() && LISTED_SLOTS.with(|s| s.get()[which as usize] == at.ptr)
+}
+
+/// Views [`raw_unaligned`] moved, and those it could not.
+pub(crate) static UNALIGNED: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
+
 /// Whether the host accepts a buffer view with these fields of a buffer of
 /// `width` bytes. It removes the device for one it does not (view creation
 /// returns nothing), and the console is laxer: the title's heap holds
@@ -4677,9 +4732,30 @@ fn buffer_srv(
     // A structured view as a raw view of the same bytes (see `raw_window`).
     // SAFETY: a buffer view's union member.
     let structured = unsafe { desc.Anonymous.Buffer };
+    let original = desc;
+    // `VICTORY_RAW_UNALIGNED=1`: one whose bytes do not begin on 16 is made
+    // raw from the 16 bytes below and moved up to its first byte (`shift`).
+    let mut shift = 0;
     let window = (desc.Format == DXGI_FORMAT_UNKNOWN)
         .then(|| raw_window(offset, structured.FirstElement, structured.NumElements, structured.StructureByteStride))
-        .flatten();
+        .flatten()
+        .or_else(|| {
+            (desc.Format == DXGI_FORMAT_UNKNOWN && raw_unaligned() && movable(at, 0))
+                .then(|| raw_window_below(offset, structured.FirstElement, structured.NumElements, structured.StructureByteStride))
+                .flatten()
+                .map(|(first, count, by)| {
+                    shift = by;
+                    (first, count)
+                })
+        });
+    if window.is_none()
+        && desc.Format == DXGI_FORMAT_UNKNOWN
+        && raw_unaligned()
+        && raw_window_below(offset, structured.FirstElement, structured.NumElements, structured.StructureByteStride).is_some()
+    {
+        UNALIGNED[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        once!(at = at.ptr, "a structured view off 16 bytes made where it cannot be moved: left structured (reads zeros)");
+    }
     if let Some((first, count)) = window {
         desc.Format = DXGI_FORMAT_R32_TYPELESS;
         desc.Anonymous.Buffer = D3D12_BUFFER_SRV {
@@ -4729,8 +4805,30 @@ fn buffer_srv(
         host.device
             .CreateShaderResourceView(&shadow.buffer, Some(&desc), at)
     };
+    if shift > 0 {
+        // SAFETY: a live buffer.
+        let start = unsafe { shadow.buffer.GetGPUVirtualAddress() } + first * 4;
+        if move_raw(at, start, count.saturating_mul(4), shift) {
+            UNALIGNED[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            once!(shift, count, "a structured view off 16 bytes made raw and moved to its first byte (VICTORY_RAW_UNALIGNED)");
+        } else {
+            // Not a descriptor `move_raw` knows: the structured view, as before.
+            UNALIGNED[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            once!(shift, count, "a structured view off 16 bytes could not be moved: left structured (reads zeros)");
+            let mut fallback = original;
+            // SAFETY: a buffer view's union member.
+            let b = unsafe { &mut fallback.Anonymous.Buffer };
+            let element = u64::from(b.StructureByteStride.max(1));
+            b.FirstElement += offset / element;
+            fallback.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            // SAFETY: a live buffer and a slot of our heap.
+            unsafe { host.device.CreateShaderResourceView(&shadow.buffer, Some(&fallback), at) };
+        }
+    }
     if let Some(twin) = twin {
         let window = twin_window(desc.Format, first, count, stride, raw, width);
+        // (A view moved up: its twin is moved up as far.)
+        let window = window.map(|(first, count, by)| (first, count, by + shift));
         if let Some((first, count, by)) = window {
             desc.Format = DXGI_FORMAT_R32_TYPELESS;
             desc.Anonymous.Buffer = D3D12_BUFFER_SRV {
@@ -4745,7 +4843,7 @@ fn buffer_srv(
                     .CreateShaderResourceView(&shadow.buffer, Some(&desc), twin);
                 shadow.buffer.GetGPUVirtualAddress() + first * 4
             };
-            if by > 0 && !(staged(false, 1).is_some_and(|s| s.ptr == twin.ptr) && move_raw(twin, start, count.saturating_mul(4), by)) {
+            if by > 0 && !(movable(twin, 1) && move_raw(twin, start, count.saturating_mul(4), by)) {
                 TWINS[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 null_buffer_view(twin);
             }
@@ -4869,7 +4967,7 @@ fn buffer_uav(
                     .CreateUnorderedAccessView(&shadow.buffer, None::<&ID3D12Resource>, Some(&desc), twin);
                 shadow.buffer.GetGPUVirtualAddress() + first * 4
             };
-            if by > 0 && !(staged(false, 1).is_some_and(|s| s.ptr == twin.ptr) && move_raw(twin, start, count.saturating_mul(4), by)) {
+            if by > 0 && !(movable(twin, 1) && move_raw(twin, start, count.saturating_mul(4), by)) {
                 TWINS[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 null_buffer_view(twin);
             }
@@ -6377,6 +6475,20 @@ void BY_FLOATS_OR_NOT(uint3 id : SV_DispatchThreadID) {
         null_for(&view, heap.cpu(0));
         // SAFETY: a plain device query.
         assert!(unsafe { host.device.GetDeviceRemovedReason() }.is_ok());
+    }
+
+    /// A structured view off 16 bytes: raw from the 16 below, moved up by the rest
+    /// (`VICTORY_RAW_UNALIGNED`, from the Whiplash contribution).
+    #[test]
+    fn raw_windows_below_cover_the_views_bytes() {
+        // the fence's instance list: 14 words at 8 past 16
+        assert_eq!(raw_window_below(0x5b8, 0, 14, 4), Some((0x5b0 / 4, 16, 8)));
+        assert_eq!(raw_window_below(4, 1, 3, 4), Some((0, 5, 8)));
+        // on 16 already: `raw_window`'s
+        assert_eq!(raw_window_below(0x300, 0, 14, 4), None);
+        // not on a dword
+        assert_eq!(raw_window_below(2, 0, 4, 4), None);
+        assert_eq!(raw_window_below(0, 1, 3, 0), None);
     }
 
     /// Dynamic slots stay taken until given back, and runs do not wrap.

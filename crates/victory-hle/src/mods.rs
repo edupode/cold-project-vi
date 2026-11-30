@@ -22,10 +22,14 @@ pub fn folder() -> Option<PathBuf> {
 /// Loads the mods for the title mapped at `base` with `size` bytes; how many started.
 pub fn load(base: usize, size: usize) -> usize {
     victory_gpu::cheats::set_image(base, size);
+    let Some(dir) = folder() else { return 0 };
+    // The cheats table is data, not code: read even with mods off.
+    victory_gpu::cheats::load_table(&dir);
+    // The trainer (F8): the game's own functions, checked, and its cheat-input handler hooked.
+    victory_gpu::trainer::install(&dir);
     if std::env::var_os("VICTORY_MODS").is_some_and(|v| v == "0") {
         return 0;
     }
-    let Some(dir) = folder() else { return 0 };
     let Ok(entries) = std::fs::read_dir(&dir) else { return 0 };
     let mut dlls: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))

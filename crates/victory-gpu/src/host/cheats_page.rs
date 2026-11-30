@@ -5,6 +5,8 @@
 //! some, type the new value, Enter again; a few searches leave one place. Enter on it keeps it; on a kept
 //! value Enter sets the number typed, Left/Right freezes it (infinite health), Delete forgets it.
 //! When nothing is typed, the lines CHANGED, UNCHANGED, WENT UP and WENT DOWN narrow by how it moved.
+//! The cheats of the table (`cheats.txt` in the mods folder) come first, by name: Enter sets the number
+//! typed (or turns a switch on and off), Left/Right freezes.
 
 use std::sync::atomic::Ordering;
 use std::sync::{Mutex, OnceLock};
@@ -18,6 +20,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindow
 
 use super::{Line, ROWS, Tone, title_line};
 use crate::cheats::{self, CHEATS_OPEN, Kind, Narrow};
+use crate::trainer;
 
 /// The places listed one by one once a search has this many or fewer.
 const LISTED: usize = 8;
@@ -28,7 +31,7 @@ fn keys() -> &'static Mutex<Vec<u16>> {
     static KEYS: OnceLock<Mutex<Vec<u16>>> = OnceLock::new();
     KEYS.get_or_init(|| {
         let _ = std::thread::Builder::new().name("cheats menu keys".into()).spawn(|| {
-            let mut watched: Vec<u16> = vec![VK_F8, VK_F1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK, VK_DELETE, VK_OEM_PERIOD, VK_OEM_MINUS];
+            let mut watched: Vec<u16> = vec![VK_F8, VK_F1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK, VK_DELETE, VK_OEM_PERIOD, VK_OEM_MINUS, 0x57];
             watched.extend(0x30..=0x39);
             let mut was = vec![false; watched.len()];
             loop {
@@ -59,6 +62,9 @@ fn keys() -> &'static Mutex<Vec<u16>> {
 /// A line that can be picked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Row {
+    /// The trainer's lines (`crate::trainer`): the four switches, run speed, heal, wanted level, weapons.
+    Trainer(u8),
+    Table(usize),
     Kind,
     Value,
     New,
@@ -67,6 +73,17 @@ enum Row {
     Kept(usize),
     Mod(usize),
 }
+
+/// The trainer's lines after its switches.
+const T_RUN: u8 = 4;
+const T_HEAL: u8 = 5;
+const T_WANTED: u8 = 6;
+const T_WEAPONS: u8 = 7;
+const T_GAME_HEALTH: u8 = 8;
+const T_WEATHER: u8 = 9;
+const T_CAR: u8 = 10;
+const T_REPAIR: u8 = 11;
+const TRAINER_ROWS: u8 = 12;
 
 const NARROWS: [(&str, Narrow); 4] = [
     ("SEARCH AGAIN: CHANGED", Narrow::Changed),
@@ -82,12 +99,15 @@ pub(super) struct Page {
     note: String,
     /// What was last drawn of the search (running, its share done, its places): drawn again when it moves.
     seen: (bool, u64, usize),
+    /// The game's cheat car picked (0..8).
+    car: u8,
 }
 
 impl Page {
     pub(super) fn new() -> Page {
         let _ = keys();
-        Page { at: Row::Value, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0) }
+        let at = Row::Trainer(0);
+        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0 }
     }
 
     pub(super) fn open() -> bool {
@@ -99,7 +119,9 @@ impl Page {
     }
 
     fn rows_picked(&self) -> Vec<Row> {
-        let mut out = vec![Row::Kind, Row::Value, Row::New];
+        let mut out: Vec<Row> = (0..TRAINER_ROWS).map(Row::Trainer).collect();
+        out.extend((0..cheats::table().len()).map(Row::Table));
+        out.extend([Row::Kind, Row::Value, Row::New]);
         let found = cheats::search().found.lock().unwrap_or_else(|e| e.into_inner());
         if found.kind.is_some() {
             out.extend((0..NARROWS.len() as u8).map(Row::Narrow));
@@ -129,10 +151,14 @@ impl Page {
             s.found.lock().unwrap_or_else(|e| e.into_inner()).at.len(),
         );
         let mut changed = std::mem::replace(&mut self.seen, now) != now;
-        // Kept values are read again for the box twice a second while it is shown.
-        if Self::open() && !cheats::kept().is_empty() {
+        if let Some(note) = trainer::take_note() {
+            self.note = format!(" {note}");
+            changed = true;
+        }
+        // Kept values (and the trainer's state) are read again for the box twice a second while it is shown.
+        if Self::open() {
             static TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            changed |= TICK.fetch_add(1, Ordering::Relaxed) % 15 == 0;
+            changed |= TICK.fetch_add(1, Ordering::Relaxed).is_multiple_of(15);
         }
         let pressed = std::mem::take(&mut *keys().lock().unwrap_or_else(|e| e.into_inner()));
         for vk in pressed {
@@ -170,11 +196,25 @@ impl Page {
                 self.typed.pop();
             }
             VK_LEFT | VK_RIGHT => match self.at {
+                Row::Trainer(T_RUN) => {
+                    trainer::set_run_speed(trainer::next_run_speed(if vk == VK_LEFT { -1 } else { 1 }));
+                    self.note = format!(" RUN SPEED {:.2}X", trainer::run_speed());
+                }
+                Row::Trainer(T_WANTED) => {
+                    trainer::act(trainer::Action::WantedStep(vk == VK_RIGHT));
+                    self.note = format!(" A WANTED STAR {}...", if vk == VK_RIGHT { "UP" } else { "DOWN" });
+                }
+                Row::Trainer(T_CAR) => {
+                    let n = trainer::CHEAT_CARS.len() as u8;
+                    self.car = if vk == VK_RIGHT { (self.car + 1) % n } else { (self.car + n - 1) % n };
+                }
+                Row::Trainer(i) if usize::from(i) < trainer::Switch::ALL.len() => self.trainer_switch(i),
                 Row::Kind => {
                     self.kind = if self.kind == Kind::Whole { Kind::Decimal } else { Kind::Whole };
                     cheats::forget();
                 }
                 Row::Kept(i) => self.freeze(i),
+                Row::Table(i) => self.freeze_cheat(i),
                 _ => {}
             },
             VK_DELETE => {
@@ -188,6 +228,21 @@ impl Page {
                 }
             }
             VK_RETURN => self.enter(),
+            // W: which instructions write the kept values (the debug registers, up to four places).
+            0x57 => {
+                if crate::cheatwatch::watching() {
+                    crate::cheatwatch::stop();
+                    self.note = "WATCH STOPPED".to_owned();
+                } else {
+                    let places: Vec<(usize, usize)> = cheats::kept().iter().take(4).map(|k| (k.at, 4)).collect();
+                    if places.is_empty() {
+                        self.note = "KEEP A VALUE FIRST, THEN W WATCHES WHAT WRITES IT".to_owned();
+                    } else {
+                        crate::cheatwatch::watch(&places, crate::cheatwatch::On::Write);
+                        self.note = format!("WATCHING {} PLACES: CHANGE THE VALUE IN THE GAME (LOG)", places.len());
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -199,6 +254,72 @@ impl Page {
             return;
         }
         match self.at {
+            Row::Trainer(T_RUN) => {
+                trainer::set_run_speed(trainer::next_run_speed(1));
+                self.note = format!(" RUN SPEED {:.2}X", trainer::run_speed());
+            }
+            Row::Trainer(T_HEAL) => {
+                trainer::act(trainer::Action::Heal);
+                self.note = " HEALING...".to_owned();
+            }
+            Row::Trainer(T_WANTED) => {
+                let n = if self.typed.is_empty() { Some(0) } else { self.typed.parse::<u32>().ok().filter(|n| *n <= 6) };
+                match n {
+                    Some(n) => {
+                        trainer::act(trainer::Action::Wanted(n));
+                        self.note = if n == 0 { " CLEARING THE WANTED LEVEL...".to_owned() } else { format!(" WANTED LEVEL {n}...") };
+                    }
+                    None => self.note = " TYPE 0 TO 6 (NOTHING TYPED CLEARS IT)".to_owned(),
+                }
+                self.typed.clear();
+            }
+            Row::Trainer(T_WEAPONS) => {
+                trainer::act(trainer::Action::AllowWeapons);
+                self.note = " ALLOWING WEAPONS HERE...".to_owned();
+            }
+            Row::Trainer(T_GAME_HEALTH) => {
+                trainer::act(trainer::Action::GameHealth);
+                self.note = " THE GAME'S HEALTH CHEAT...".to_owned();
+            }
+            Row::Trainer(T_WEATHER) => {
+                trainer::act(trainer::Action::NextWeather);
+                self.note = " THE NEXT WEATHER...".to_owned();
+            }
+            Row::Trainer(T_CAR) => {
+                trainer::act(trainer::Action::SpawnCar(self.car));
+                self.note = format!(" CAR {}...", self.car + 1);
+            }
+            Row::Trainer(T_REPAIR) => {
+                trainer::act(trainer::Action::RepairCar);
+                self.note = " REPAIRING THE VEHICLE...".to_owned();
+            }
+            Row::Trainer(i) => self.trainer_switch(i),
+            Row::Table(i) => {
+                let mut table = cheats::table();
+                let Some(c) = table.get_mut(i) else { return };
+                if let Some(v) = c.value {
+                    // A switch: ON writes its value every frame.
+                    c.frozen = if c.frozen.is_some() { None } else { Some(c.kind.raw(v)) };
+                    self.note = format!("{} {}", c.name, if c.frozen.is_some() { "ON" } else { "OFF" });
+                    return;
+                }
+                let Some(v) = self.value() else {
+                    self.note = "TYPE A VALUE, THEN ENTER SETS IT (LEFT/RIGHT FREEZES)".to_owned();
+                    return;
+                };
+                let raw = c.kind.raw(v);
+                match c.path.resolve() {
+                    Some(at) if cheats::put(at, c.kind, raw) => {
+                        if c.frozen.is_some() {
+                            c.frozen = Some(raw);
+                        }
+                        self.note = format!("{} SET TO {}", c.name, self.typed);
+                    }
+                    _ => self.note = format!("{}: NOT IN MEMORY NOW (LOAD THE WORLD FIRST)", c.name),
+                }
+                drop(table);
+                self.typed.clear();
+            }
             Row::Kind => {}
             Row::Value | Row::New => {
                 let Some(v) = self.value() else {
@@ -255,6 +376,59 @@ impl Page {
         }
     }
 
+    fn trainer_switch(&mut self, i: u8) {
+        let Some(&s) = trainer::Switch::ALL.get(usize::from(i)) else { return };
+        if !trainer::available(s) {
+            self.note = format!(" {}: NOT IN THIS GAME VERSION", s.label());
+            return;
+        }
+        let on = !trainer::is_on(s);
+        trainer::set(s, on);
+        self.note = format!(" {} {}{}", s.label(), if on { "ON" } else { "OFF" }, if trainer::status() == "READY" { "" } else { " (APPLIED ONCE THE GAME RUNS)" });
+    }
+
+    /// The trainer's line `i`: its name and what it shows.
+    fn trainer_line(&self, i: u8) -> Line {
+        let (name, shown) = match i {
+            T_RUN => ("RUN SPEED", if trainer::run_available() { format!("< {:.2}X >", trainer::run_speed()) } else { "NOT IN THIS VERSION".to_owned() }),
+            T_HEAL => ("HEAL NOW", "ENTER".to_owned()),
+            T_WANTED => (
+                "WANTED LEVEL",
+                format!("{}  < -1 +1 >  OR 0-6, ENTER", trainer::wanted_seen().map_or("?".to_owned(), |w| format!("NOW {w}"))),
+            ),
+            T_WEAPONS => ("ALLOW WEAPONS", "ENTER".to_owned()),
+            T_GAME_HEALTH => ("HEALTH+ARMOUR+CAR (GAME'S)", "ENTER".to_owned()),
+            T_WEATHER => ("NEXT WEATHER", "ENTER".to_owned()),
+            T_CAR => ("SPAWN CAR (GAME'S CHEAT)", format!("< CAR {} OF {} >  ENTER", self.car + 1, trainer::CHEAT_CARS.len())),
+            T_REPAIR => ("REPAIR MY CAR", "ENTER".to_owned()),
+            _ => {
+                let s = trainer::Switch::ALL[usize::from(i)];
+                let shown = if !trainer::available(s) {
+                    "NOT IN THIS VERSION"
+                } else if trainer::is_on(s) {
+                    "< ON >"
+                } else {
+                    "< OFF >"
+                };
+                (s.label(), shown.to_owned())
+            }
+        };
+        self.line(Row::Trainer(i), name, &shown)
+    }
+
+    fn freeze_cheat(&mut self, i: usize) {
+        let mut table = cheats::table();
+        let Some(c) = table.get_mut(i) else { return };
+        c.frozen = match c.frozen {
+            Some(_) => None,
+            None => match (self.typed.parse::<f64>(), c.value) {
+                (Ok(v), _) | (Err(_), Some(v)) => Some(c.kind.raw(v)),
+                (Err(_), None) => c.path.resolve().and_then(|at| cheats::get(at, c.kind)),
+            },
+        };
+        self.note = if c.frozen.is_some() { format!("{} FROZEN", c.name) } else { format!("{} NO LONGER FROZEN", c.name) };
+    }
+
     fn freeze(&mut self, i: usize) {
         let mut kept = cheats::kept();
         let Some(k) = kept.get_mut(i) else { return };
@@ -284,6 +458,29 @@ impl Page {
             Line::plain(" TYPE THE VALUE THE GAME SHOWS, ENTER SEARCHES MEMORY FOR IT", Tone::Muted, Tone::Back),
             Line::new(Tone::Back),
         ];
+        out.push(Line::plain(&format!(" TRAINER: {}   ENTER SWITCHES, KEPT FOR NEXT TIME", trainer::status()), Tone::Muted, Tone::Back));
+        for i in 0..TRAINER_ROWS {
+            out.push(self.trainer_line(i));
+        }
+        out.push(Line::new(Tone::Back));
+        let table: Vec<(String, Option<usize>, cheats::Kind, Option<f64>, bool)> =
+            cheats::table().iter().map(|c| (c.name.clone(), c.path.resolve(), c.kind, c.value, c.frozen.is_some())).collect();
+        if !table.is_empty() {
+            out.push(Line::plain(" CHEATS.TXT   ENTER SETS/SWITCHES  LEFT/RIGHT FREEZES", Tone::Muted, Tone::Back));
+            for (i, (name, at, kind, value, frozen)) in table.iter().enumerate() {
+                let name: String = name.chars().filter(|c| c.is_ascii()).take(28).collect();
+                let shown = match (value, at) {
+                    (Some(_), _) => (if *frozen { "< ON >" } else { "< OFF >" }).to_owned(),
+                    (None, Some(a)) => {
+                        let v = cheats::get(*a, *kind).map_or("?".to_owned(), |r| kind.shown(r));
+                        if *frozen { format!("{v}  FROZEN") } else { v }
+                    }
+                    (None, None) => "NOT LOADED".to_owned(),
+                };
+                out.push(self.line(Row::Table(i), &name, &shown));
+            }
+            out.push(Line::new(Tone::Back));
+        }
         let s = cheats::search();
         let running = s.running.load(Ordering::Relaxed);
         let found = s.found.lock().unwrap_or_else(|e| e.into_inner());
@@ -315,7 +512,13 @@ impl Page {
         drop(found);
         let kept = cheats::kept().clone();
         if !kept.is_empty() {
-            out.push(Line::plain(" KEPT VALUES   ENTER SETS  LEFT/RIGHT FREEZES  DEL FORGETS", Tone::Muted, Tone::Back));
+            out.push(Line::plain(" KEPT VALUES   ENTER SETS  LEFT/RIGHT FREEZES  DEL FORGETS  W WATCHES", Tone::Muted, Tone::Back));
+            if crate::cheatwatch::watching() {
+                let (total, hits) = crate::cheatwatch::hits();
+                let (base, _) = cheats::image();
+                let first: Vec<String> = hits.iter().take(3).map(|(rip, n)| format!("+{:X}x{n}", rip.wrapping_sub(base as u64))).collect();
+                out.push(Line::plain(&format!("  WATCHING: {total} WRITES  {}", first.join(" ")), Tone::Note, Tone::Back));
+            }
             for (i, k) in kept.iter().enumerate() {
                 let v = cheats::now(k.at).map_or("?".to_owned(), |r| k.kind.shown(r));
                 let frozen = if k.frozen.is_some() { "  FROZEN" } else { "" };
@@ -335,9 +538,17 @@ impl Page {
                 out.push(self.line(Row::Mod(i), &name, v));
             }
         }
-        // As many lines as the F1 menu's box: what does not fit is left out, the note stays last.
+        // As many lines as the F1 menu's box: when more, the lines around the one picked are shown (the
+        // three at the top stay), the note stays last.
         let total = ROWS + 9;
-        out.truncate(total - 2);
+        let room = total - 2;
+        if out.len() > room {
+            let rest = out.split_off(3);
+            let window = room - 3;
+            let picked = rest.iter().position(|l| l.bg == Tone::Bar).unwrap_or(0);
+            let start = picked.saturating_sub(window / 2).min(rest.len() - window);
+            out.extend(rest.into_iter().skip(start).take(window));
+        }
         while out.len() < total - 2 {
             out.push(Line::new(Tone::Back));
         }
