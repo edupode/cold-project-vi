@@ -2234,6 +2234,13 @@ namespace VIctoryLauncher
             // memory (6.9 of 7.0 GB, 7 GB spilled to RAM) and the game ran at 3 FPS (players, 27/11/2026).
             if (fightsBox.Checked && !m.Modest && !m.UltraLow && !integratedOnly && vramGb >= 11) set("VICTORY_CARD_BUFFERS_MB", "2048");
             if (panelBox.Checked) set("VICTORY_PANEL", "1");
+            // The game's language (a locale name, game_lang in launcher.ini; "pc": the PC's). On a Portuguese PC
+            // Brazilian Portuguese: the game has no pt-PT, and with it took another language (saves came in German).
+            {
+                string gl = ReadSetting("game_lang");
+                if (string.IsNullOrEmpty(gl) && System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("pt", StringComparison.OrdinalIgnoreCase)) gl = "pt-BR";
+                if (!string.IsNullOrEmpty(gl) && gl != "pc") set("VICTORY_LANGUAGE", gl);
+            }
             if (borderlessBox.Checked) { set("VICTORY_BORDERLESS", "1"); set("VICTORY_BORDERLESS_DPI", "0"); }
             if (fps60Box.Checked && !m.UltraLow) set("VICTORY_FPS_MAX", "60");
             // VIctory's own frame generation, for cards without Smooth Motion or NVSmooth30.
