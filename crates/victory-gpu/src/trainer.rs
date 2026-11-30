@@ -374,6 +374,14 @@ pub fn command(words: &[&str]) -> String {
         ["slow"] => more::step_slow(1),
         ["allweapons"] => act(Action::More(more::Ask::GiveAllWeapons)),
         ["waypoint"] => act(Action::More(more::Ask::ToWaypoint)),
+        ["goto", x, y] => match (x.parse::<i32>(), y.parse::<i32>()) {
+            (Ok(x), Ok(y)) => act(Action::More(more::Ask::GoTo(x, y))),
+            _ => return "trainer: goto <x> <y> (whole metres)".to_owned(),
+        },
+        ["place", n] => match n.parse::<usize>() {
+            Ok(n) if n >= 1 => act(Action::More(more::Ask::GoPlace(n - 1))),
+            _ => return "trainer: place 1..".to_owned(),
+        },
         ["ahead"] => act(Action::More(more::Ask::Ahead)),
         ["save"] => act(Action::More(more::Ask::SavePlace)),
         ["flip"] => act(Action::More(more::Ask::Flip)),

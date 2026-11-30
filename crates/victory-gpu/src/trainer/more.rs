@@ -265,6 +265,8 @@ pub enum Ask {
     /// Every weapon the player can still take.
     GiveAllWeapons,
     ToWaypoint,
+    /// To this place of the map (x, y in metres), put on the ground there: the watch file's `goto` (tests).
+    GoTo(i32, i32),
     /// 10 metres ahead (with the vehicle, when in one).
     Ahead,
     SavePlace,
@@ -298,7 +300,7 @@ impl Ask {
                 PED_WEAPON_MGR_COMPONENT, WEAPON_INFO_FIND, INV_CAN_ADD_WEAPON, ITEMDEF_REGISTRY_READ, ITEMDEF_NAME_LABEL, TEXT_GET_STRING,
                 super::ENTITY_TO_SCRIPT_HANDLE, super::PED_SET_WEAPONS_ENABLED,
             ],
-            Ask::ToWaypoint => &[WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51, VEHICLE_PLACE_ON_GROUND],
+            Ask::ToWaypoint | Ask::GoTo(..) => &[WAYPOINT_MGR_READ, GROUND_Z, HEIGHTMAP_HEIGHT, SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51, VEHICLE_PLACE_ON_GROUND],
             Ask::Ahead | Ask::GoPlace(_) | Ask::SavePlace => &[SET_POSITION_SLOT, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::Flip => &[CVEHICLE_SET_HEADING, VEHICLE_PLACE_ON_GROUND, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
             Ask::Boost => &[PHYSICS_COMPONENT, PHYSICS_SET_VELOCITY, VEHICLE_FROM_ID, PED_COMPONENT_71, super::PED_COMPONENT_51],
@@ -1021,8 +1023,12 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
             s.given = (0, 0);
             note(format!("giving {} weapons, one at a time...", s.giving.len()));
         }
-        Ask::ToWaypoint => {
-            let Some((x, y)) = waypoint() else {
+        Ask::ToWaypoint | Ask::GoTo(..) => {
+            let to = match a {
+                Ask::GoTo(x, y) => Some((x as f32, y as f32)),
+                _ => waypoint(),
+            };
+            let Some((x, y)) = to else {
                 note("no waypoint: mark one on the map first".to_owned());
                 return;
             };

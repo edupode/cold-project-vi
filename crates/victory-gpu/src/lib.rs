@@ -21,6 +21,8 @@ mod ahead;
 pub mod cheats;
 pub mod cheatwatch;
 pub mod trainer;
+#[cfg(windows)]
+pub mod wine;
 mod ambient;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod capture;

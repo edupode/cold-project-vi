@@ -37,7 +37,13 @@ namespace VIctoryLauncher
             // The Setup page's virtual memory step, run as administrator (no PowerShell).
             if (args.Contains("--pagefile")) return LauncherForm.SetManagedPagefile() ? 0 : 1;
             // The Setup page's "Resizable BAR in the NVIDIA driver", run as administrator (the driver asks for it).
-            if (args.Contains("--rebar-profile")) return SmoothMotion.SetRebar(true) == null ? 0 : 1;
+            // (Followed by the size limit in MB, from 0.3.57: the card's memory.)
+            if (args.Contains("--rebar-profile"))
+            {
+                int at = Array.IndexOf(args, "--rebar-profile"), mb;
+                ulong limit = at + 1 < args.Length && int.TryParse(args[at + 1], out mb) ? (ulong)mb << 20 : SmoothMotion.RebarLimitFor(0);
+                return SmoothMotion.SetRebar(true, limit) == null ? 0 : 1;
+            }
             // 0: Resizable BAR is on in victory.exe's NVIDIA driver profile; 1: not (or no NVIDIA driver).
             if (args.Contains("--rebar-status")) return SmoothMotion.RebarSet() ? 0 : 1;
             // AMD Fluid Motion Frames through ADLX, in a process of its own (AmdFluidMotion.cs).
@@ -1960,6 +1966,7 @@ namespace VIctoryLauncher
             FillFgBox();
             rebar = rebarBios;
             AutoRebarProfile();
+            AskRebarOnce();
             AskDriverUpdate();
             if (!FrameGenAvailable) smoothBox.Checked = false;
             // Integrated graphics, once: the lightest options whatever an earlier launcher saved (it had read the

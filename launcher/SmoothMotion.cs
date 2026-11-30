@@ -173,8 +173,35 @@ namespace VIctoryLauncher
         // 0x000BFA21 (driver 616.56+; 2 Enabled, 0 Disabled), "rBAR - Options" 0x000F00BB (1, the
         // value NVIDIA's allowed games carry). Needs Resizable BAR on in the PC's BIOS.
         const uint RebarEnableId = 0x000F00BA, RebarEnableV2Id = 0x000BFA21, RebarOptionsId = 0x000F00BB;
+        // "rBAR - Size Limit" 0x000F00FF: how much of the card's memory the CPU may reach through the BAR for this
+        // program, a 64-bit value (setting type 4). NVIDIA's own profiles on this driver hold 200 MB (Returnal,
+        // Diablo 4), 1 GB (Red Dead Redemption 2) or 1.5 GB (Deathloop); victory.exe had none, so the driver's
+        // default. VIctory maps more than that of the card's memory (VICTORY_WINDOWS_BAR_MB, copies of the
+        // title's memory written straight into the card): the limit is the card's own memory. A ceiling, not a
+        // reservation.
+        const uint RebarSizeLimitId = 0x000F00FF;
+        const int QwordType = 4;
 
-        public static string SetRebar(bool on)
+        // The size limit wanted for a card of `vramMb` (0: unknown, 8 GB).
+        public static ulong RebarLimitFor(int vramMb)
+        {
+            return (ulong)(vramMb > 0 ? vramMb : 8192) << 20;
+        }
+
+        static int SetQword(IntPtr session, IntPtr profile, uint id, ulong value)
+        {
+            var s = Buffer(SettingSize, 1);
+            try
+            {
+                Marshal.WriteInt32(s, 4 + Str, unchecked((int)id));
+                Marshal.WriteInt32(s, 4 + Str + 4, QwordType);
+                Marshal.WriteInt64(s, 4 + Str + 20 + 4100, unchecked((long)value));
+                return SetSettingAny(session, profile, s);
+            }
+            finally { Marshal.FreeHGlobal(s); }
+        }
+
+        public static string SetRebar(bool on, ulong sizeLimit = 0)
         {
             return Write(on, (session, profile) => {
                 int r = SetDword(session, profile, RebarEnableId, on ? 1u : 0u);
@@ -182,8 +209,32 @@ namespace VIctoryLauncher
                 // Older drivers do not know v2; that is not a failure.
                 SetDword(session, profile, RebarEnableV2Id, on ? 2u : 0u);
                 if (on) SetDword(session, profile, RebarOptionsId, 1u);
+                // Nor do drivers without the size limit.
+                if (on && sizeLimit > 0) SetQword(session, profile, RebarSizeLimitId, sizeLimit);
                 return null;
             });
+        }
+
+        // The size limit in victory.exe's profile, 0 when none (or no driver).
+        public static ulong RebarLimit()
+        {
+            try
+            {
+                if (!Load()) return 0;
+                IntPtr session;
+                if (Fn<OutHandle>(0x0694D52E)(out session) != 0) return 0;
+                try
+                {
+                    Fn<OneHandle>(0x375DBD6B)(session);
+                    IntPtr profile;
+                    if (!FindOurProfile(session, out profile)) return 0;
+                    var setting = Buffer(SettingSize, 1);
+                    try { return GetSettingAny(session, profile, RebarSizeLimitId, setting) == 0 ? unchecked((ulong)Marshal.ReadInt64(setting, 4 + Str + 20 + 4100)) : 0; }
+                    finally { Marshal.FreeHGlobal(setting); }
+                }
+                finally { Fn<OneHandle>(0xDAD9CFF8)(session); }
+            }
+            catch (Exception) { return 0; }
         }
 
         public static bool RebarSet()

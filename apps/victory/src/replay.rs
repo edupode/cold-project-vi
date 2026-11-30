@@ -478,6 +478,7 @@ fn retranslate(folder: &std::path::Path, into: &std::path::Path, view_limit: u32
         _ => lanes == 64,
     };
     victory_shader::emit::set_host_rdna(rdna);
+    victory_shader::emit::set_host_nvidia(!rdna && std::env::var_os("VICTORY_HOST_NVIDIA").is_none_or(|v| v != "0"));
     victory_shader::emit::set_view_heap_limit(view_limit);
     victory_shader::emit::set_raw_views(raw_views);
     let all: Vec<_> = wanted.iter().collect();
