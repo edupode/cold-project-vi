@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/RAM-~20%20GB-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
+  <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
 </p>
 
 </div>
@@ -35,7 +36,26 @@ GTA VI a partir do **teu próprio dump de Xbox Series**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades deste ramo (28/11/2026)
+### Novidades (30/11/2026, 0.3.53)
+
+- **Cheats no F8 (0.3.53):** um trainer no topo do menu F8: invencível, munição infinita, stamina infinita, nunca
+  procurado, velocidade de corrida 1x-2x, curar já, estrelas de procurado, permitir armas; e os cheats do próprio jogo
+  (vida + colete + carro, clima seguinte, 8 carros, reparar o carro). O que ligares fica ligado na vez seguinte. Teclas e
+  limites: [docs/CHEATS.pt.md](docs/CHEATS.pt.md).
+- **Mods (0.3.51-0.3.53):** uma pasta `mods` ao lado do victory.exe para mods em DLL, e o `cheats.txt` para valores com
+  nome que o F8 mostra na secção CHEATS (o deste repositório tem a vida do Jason). A pesquisa de memória do F8 encontra
+  um valor, muda-o ou congela-o, e o **W** mostra que instruções o escrevem: [docs/MODS.md](docs/MODS.md).
+- **Radeon (0.3.53):** os objetos que desapareciam voltaram (as listas de instâncias do jogo que não começam em 16
+  bytes são lidas inteiras; a correção do Whiplash), ligada sozinha nas Radeon.
+- **Relatórios (0.3.52):** o Numpad 1-9 marca um problema e tira uma foto; Reportar um problema é uma janela com um
+  botão Enviar; Hardware e ID mostra os FPS por série de placa e por geração de frames, medidos só a jogar.
+- **FPS e arranques (0.3.48-0.3.51):** PC modesto e Ultra baixo outra vez a 540p, geração de frames VIctory até 4X, os
+  shaders de ray tracing só com o RAY TRACING do F1, sem o decal defrag e o heat haze; acabou o crash no arranque quando
+  um torrent ou antivírus tem um ficheiro do jogo aberto, e nas Radeon RX 9000.
+- **101 FPS num interior:** a 30/11 o portátil do autor (RTX 5070 Ti) mostrou 101 FPS no overlay numa loja de armas,
+  com a 0.3.53. Os números do mundo aberto abaixo foram medidos antes.
+
+### Antes neste ramo (28/11/2026)
 
 - **O fork VIctory-NVIDIA juntado** ([trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) e os seus
   contribuidores; os commits deles mantêm os autores): DLSS Frame Generation e geração de frames AMD FSR 3 pelo NVIDIA Streamline,
@@ -159,6 +179,10 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.53:** um trainer de cheats no F8: invencível, munição e stamina infinitas, nunca procurado, velocidade, curar, estrelas,
+os cheats de vida, clima e carros do próprio jogo; o que ligares fica para o jogo seguinte. A lista toda e as teclas:
+[docs/CHEATS.pt.md](docs/CHEATS.pt.md). Placas Radeon: a correção dos objetos que desapareciam (a do Whiplash), ligada sozinha.
 
 **0.3.52:** uma foto em cada marca de problema (Numpad 1-9), até 3 num relatório, uma janela de Reportar um problema mais simples,
 FPS por série de placa e geração de frames em Hardware & ID.
@@ -335,6 +359,9 @@ capturar o rato (Alt/F1 solta). **F** entra nos veículos e troca W/S para acele
 mantém **W** (acelerador) e **K** (nariz para cima) para levantar voo, **I** para baixar o nariz. Tabela completa:
 página Controlos do launcher ou [docs/LUZ-24FPS.md](docs/LUZ-24FPS.md).
 
+No jogo: **F1** definições, **F2** controlos, **F3** estatísticas, **F4** soltar o rato, **F5** ajuda, **F6** perguntas,
+**F7** esconde a lista de teclas, **F8** cheats ([docs/CHEATS.pt.md](docs/CHEATS.pt.md)), **Numpad 1-9** marca um problema.
+
 ## Antes e depois
 
 | | Antes (cgbj neste portátil) | Agora (Julia's Launcher, Recomendado) |
@@ -351,10 +378,13 @@ página Controlos do launcher ou [docs/LUZ-24FPS.md](docs/LUZ-24FPS.md).
 **A primeira cutscene engasga muito.** Na primeira vez o jogo desenha tudo pela primeira vez. Com a opção
 "Carregar as pipelines antes de o jogo abrir", o launcher prepara antes o que as sessões anteriores usaram.
 
-**Dá para gerar mais frames, como o DLSS Frame Generation?** O DLSS FG precisa dos vetores de movimento e da
-profundidade do jogo e de uma imagem sem HUD, e o VIctory ainda não os distingue entre os buffers do jogo. O
-**Smooth Motion** da NVIDIA faz o mesmo a partir da imagem final (2x), e o launcher liga-o por ti. Ferramentas como
-o Lossless Scaling fazem 3x-4x de qualquer janela, mas a partir de ~22 FPS isso junta atraso e artefactos visíveis.
+**Dá para gerar mais frames, como o DLSS Frame Generation?** Sim, na página Jogar: NVIDIA Smooth Motion, DLSS Frame
+Generation (RTX 40/50; RTX 20/30 com o MFG Unlocker), FSR 3, geração de frames VIctory até 4X e AMD Fluid Motion Frames
+nas Radeon. A partir de ~22 FPS os frames gerados juntam atraso: os ganhos a sério continuam a vir do trabalho do
+processador em cada frame.
+
+**Há cheats?** Sim: **F8** no jogo (invencível, munição infinita, nunca procurado, os cheats do próprio jogo e mais).
+O dinheiro ainda não: o jogo guarda-o codificado. Ver [docs/CHEATS.pt.md](docs/CHEATS.pt.md).
 
 **Porque é que aparecem objetos pretos ou lisos mesmo num PC forte?** Por duas razões:
 - texturas que ainda não chegaram à placa: o processador copia a memória do jogo para a placa, e a VRAM esgota-se.
@@ -372,8 +402,10 @@ o Lossless Scaling fazem 3x-4x de qualquer janela, mas a partir de ~22 FPS isso 
   frame. Esse frame pode correr no WARP (`VICTORY_REPLAY_WARP=1`) como onda de 64 e como duas de 32, para encontrar a
   instrução onde as duas formas divergem. (Corrigido: nas versões recentes do Windows o D3D12Core troca a tabela de
   métodos de uma lista de comandos quando a fecha, e isso fazia o gravador rebentar ao arrancar.)
-- Problemas conhecidos: corpos esticados durante um frame ou dois ("esparguete"), caras arco-íris de vez em quando,
-  piscar preto nas personagens, sem ray tracing.
+- Cheats (F8, 0.3.53): testados em casa com um save; na rua, com a Lucia e em missões mais à frente ainda falta ver.
+- Ray tracing: só com o RAY TRACING do F1 (melhor luz, cerca de um terço menos de FPS).
+- Problemas conhecidos: corpos esticados durante um frame ou dois ("esparguete"; o FIX STRETCHED FACES do F1
+  resolve, à custa de FPS), caras arco-íris de vez em quando, piscar preto nas personagens.
 
 Mais: [docs/LUZ-24FPS.md](docs/LUZ-24FPS.md) (notas em português), [docs/GUIDE-30FPS.md](docs/GUIDE-30FPS.md) (guia em
 inglês), [docs/replay.md](docs/replay.md) (gravador de frames).

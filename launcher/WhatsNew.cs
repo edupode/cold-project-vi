@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.53",
+            "  •  F8 cheats: invincible, infinite ammo and stamina, never wanted, run speed, heal, wanted stars.",
+            "  •  The game's own cheats in F8 too: health+armour+car, next weather, 8 cars, repair my car.",
+            "  •  What you switch on stays on next time. Keys: F8, Up/Down, Enter, Left/Right (docs/CHEATS.md).",
+            "  •  Radeon: the fix for objects that vanished, on by itself.",
+            "",
             "IN 0.3.52",
             "  •  Numpad 1-9 in the game now also takes a picture; up to 3 go with your report.",
             "  •  Report a problem: one window, four steps, one Send button.",
@@ -249,6 +255,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.53",
+            "  •  Cheats no F8: invencivel, municao e stamina infinitas, nunca procurado, velocidade, curar, estrelas.",
+            "  •  Os cheats do proprio jogo no F8: vida+colete+carro, clima seguinte, 8 carros, reparar o carro.",
+            "  •  O que ligares fica ligado na vez seguinte. Teclas: F8, Cima/Baixo, Enter, Esquerda/Direita (docs/CHEATS.pt.md).",
+            "  •  Radeon: a correcao dos objetos que desapareciam, ligada sozinha.",
+            "",
             "NA 0.3.52",
             "  •  O Numpad 1-9 no jogo tira tambem uma foto; ate 3 vao com o teu relatorio.",
             "  •  Reportar um problema: uma janela, quatro passos, um botao Enviar.",
@@ -479,6 +491,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.53",
+            "  •  Triches dans F8 : invincible, munitions et endurance infinies, jamais recherché, vitesse, soin, étoiles.",
+            "  •  Les triches du jeu lui-même aussi : santé+armure+voiture, météo suivante, 8 voitures, réparer.",
+            "  •  Ce que tu actives le reste la fois suivante. Touches : F8, Haut/Bas, Entrée, Gauche/Droite.",
+            "  •  Radeon : le correctif des objets qui disparaissaient, activé tout seul.",
+            "",
             "DANS LA 0.3.52",
             "  •  Pavé num. 1-9 en jeu prend aussi une image ; jusqu'à 3 partent avec ton rapport.",
             "  •  Signaler un problème : une fenêtre, quatre étapes, un bouton Envoyer.",

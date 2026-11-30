@@ -19,6 +19,8 @@
 mod ahead;
 /// The F8 cheats menu's search, kept values and mods (`cheats.rs`).
 pub mod cheats;
+pub mod cheatwatch;
+pub mod trainer;
 mod ambient;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod capture;

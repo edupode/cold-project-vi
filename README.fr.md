@@ -15,6 +15,7 @@
   <img src="https://img.shields.io/badge/RAM-~20%20Go-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
+  <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
   <img src="https://img.shields.io/badge/licence-GPL--3.0-845ec2?style=flat-square" alt="GPL-3.0"/>
 </p>
 
@@ -36,7 +37,28 @@ GTA VI à partir de **votre propre dump Xbox Series**, sous Windows, grâce à [
 (cette branche : la build cgbj avec l'éclairage de VIctory-NVIDIA et beaucoup de changements à nous). **Aucun fichier
 du jeu n'est inclus.**
 
-### Nouveautés de cette branche (28/11/2026)
+### Nouveautés (30/11/2026, 0.3.53)
+
+- **Triches dans F8 (0.3.53) :** un trainer en haut du menu F8 : invincible, munitions infinies, endurance infinie,
+  jamais recherché, vitesse de course 1x-2x, soin immédiat, étoiles de recherche, autoriser les armes ; et les triches
+  du jeu lui-même (santé + armure + voiture, météo suivante, 8 voitures, réparer la voiture). Ce que vous activez le
+  reste la fois suivante. Touches et limites : [docs/CHEATS.md](docs/CHEATS.md).
+- **Mods (0.3.51-0.3.53) :** un dossier `mods` à côté de victory.exe pour les mods en DLL, et `cheats.txt` pour des
+  valeurs nommées que F8 affiche dans sa section CHEATS (celui de ce dépôt contient la santé de Jason). La recherche
+  mémoire de F8 trouve une valeur, la change ou la gèle, et **W** montre quelles instructions l'écrivent :
+  [docs/MODS.md](docs/MODS.md).
+- **Radeon (0.3.53) :** les objets qui disparaissaient sont revenus (les listes d'instances du jeu qui ne commencent
+  pas sur 16 octets sont lues en entier ; le correctif de Whiplash), activé tout seul sur Radeon.
+- **Rapports (0.3.52) :** Pavé num. 1-9 marque un problème et prend une image ; Signaler un problème tient en une
+  fenêtre avec un bouton Envoyer ; Matériel & ID montre les FPS par série de carte et par génération d'images,
+  mesurés seulement en jeu.
+- **FPS et démarrages (0.3.48-0.3.51) :** PC modeste et Ultra bas de nouveau en 540p, génération d'images VIctory
+  jusqu'à 4X, les shaders de ray tracing seulement avec RAY TRACING dans F1, sans decal defrag ni heat haze ; plus de
+  plantage au démarrage quand un client torrent ou un antivirus garde un fichier du jeu ouvert, ni sur Radeon RX 9000.
+- **101 FPS en intérieur :** le 30/11, le portable de l'auteur (RTX 5070 Ti) affichait 101 FPS dans l'overlay dans
+  une armurerie, avec la 0.3.53. Les chiffres du monde ouvert ci-dessous ont été mesurés avant.
+
+### Avant sur cette branche (28/11/2026)
 
 - **Le fork VIctory-NVIDIA fusionné** ([trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA) et ses
   contributeurs ; leurs commits gardent leurs auteurs) : DLSS Frame Generation et génération d'images AMD FSR 3 via NVIDIA
@@ -161,6 +183,10 @@ FPS par deux sur beaucoup de PC et est coupée, le FIX STRETCHED FACES du F1 la 
 de 10 Go+) et moins de tampons préparés : jusqu'à 1,6 Go de mémoire du PC prêtée à la carte en moins, même image et FPS.
 
 **0.3.47 :** NVIDIA : avec le Resizable BAR activé dans le BIOS, le lanceur l'active seul pour victory.exe dans le pilote.
+
+**0.3.53 :** un trainer de triches dans F8 : invincible, munitions et endurance infinies, jamais recherché, vitesse, soin,
+étoiles, les triches de santé, météo et voitures du jeu lui-même ; ce qui est activé le reste à la partie suivante. La liste et
+les touches : [docs/CHEATS.md](docs/CHEATS.md). Cartes Radeon : le correctif des objets qui disparaissaient (celui de Whiplash).
 
 **0.3.52 :** une image à chaque problème marqué (Pavé num. 1-9), jusqu'à 3 dans un rapport, une fenêtre Signaler un problème plus simple,
 FPS par série de carte et génération d'images dans Matériel & ID.
@@ -361,6 +387,9 @@ pour capturer la souris (Alt/F1 la libère). **F** fait entrer dans les véhicul
 accélérer/freiner (bip aigu) ; en avion, maintenez **W** (gaz) et **K** (nez vers le haut) pour décoller, **I** pour
 baisser le nez. Tableau complet : l'onglet Controls du launcher ou [docs/GUIDE-30FPS.md](docs/GUIDE-30FPS.md).
 
+En jeu : **F1** réglages, **F2** commandes, **F3** statistiques, **F4** libérer la souris, **F5** aide, **F6** questions,
+**F7** masque la liste des touches, **F8** triches ([docs/CHEATS.md](docs/CHEATS.md)), **Pavé num. 1-9** marque un problème.
+
 ## FAQ
 
 **La première cinématique saccade beaucoup.** Au premier lancement, le jeu dessine tout pour la première fois : des
@@ -369,9 +398,13 @@ chaque session prépare aussi les pipelines qu'elle a utilisés pour la suivante
 
 **Une manette est-elle prise en charge ?** Oui, une manette Xbox branchée au PC remplace le clavier et la souris.
 
-**Peut-on générer plus d'images, comme DLSS Frame Generation ?** DLSS FG a besoin des vecteurs de mouvement et de la
-profondeur du jeu, et d'une image sans HUD, que VIctory ne sait pas encore distinguer parmi les buffers du jeu. NVIDIA
-**Smooth Motion** fait la même chose dans le pilote à partir de l'image finale (2x), et le launcher l'active pour vous.
+**Peut-on générer plus d'images, comme DLSS Frame Generation ?** Oui, sur la page Jouer : NVIDIA Smooth Motion, DLSS
+Frame Generation (RTX 40/50 ; RTX 20/30 avec MFG Unlocker), FSR 3, génération d'images VIctory jusqu'à 4X et AMD Fluid
+Motion Frames sur Radeon. À partir de ~22 FPS, les images générées ajoutent de la latence : les vrais gains viennent
+toujours du travail du processeur à chaque image.
+
+**Y a-t-il des triches ?** Oui : **F8** en jeu (invincible, munitions infinies, jamais recherché, les triches du jeu
+lui-même et plus). L'argent pas encore : le jeu le garde encodé. Voir [docs/CHEATS.md](docs/CHEATS.md).
 
 **Pourquoi des objets noirs ou plats même sur un PC puissant ?** Deux causes : des textures pas encore arrivées sur la
 carte (la mémoire du jeu est copiée vers la carte par le processeur, et la mémoire vidéo s'épuise : la page Performance
@@ -385,8 +418,11 @@ et la réserve de mémoire vidéo aident), et le shader de volumétrie `_Tiled`,
 - `_Tiled` (volumétrie de l'eau) : désactivé pour l'instant (carrés noirs quand il est activé). F9 en mode
   enregistrement capture une image, rejouable sur WARP (`VICTORY_REPLAY_WARP=1`) en une vague de 64 et en deux de 32,
   pour trouver l'instruction où les deux divergent.
-- Problèmes connus : corps étirés pendant une image ou deux (« spaghetti »), visages arc-en-ciel de temps en temps,
-  scintillements noirs sur les personnages, pas de ray tracing.
+- Triches (F8, 0.3.53) : testées à la maison avec une sauvegarde ; dehors, avec Lucia et dans les missions
+  suivantes, encore à vérifier.
+- Ray tracing : seulement avec RAY TRACING dans F1 (meilleure lumière, environ un tiers de FPS en moins).
+- Problèmes connus : corps étirés pendant une image ou deux (« spaghetti » ; FIX STRETCHED FACES dans F1, au prix de
+  FPS), visages arc-en-ciel de temps en temps, scintillements noirs sur les personnages.
 
 Plus : [docs/GUIDE-30FPS.md](docs/GUIDE-30FPS.md) (guide en anglais), [docs/LUZ-24FPS.md](docs/LUZ-24FPS.md) (notes en
 portugais), [docs/replay.md](docs/replay.md) (enregistreur d'images).
