@@ -52,8 +52,6 @@ e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 - **FPS e arranques (0.3.48-0.3.51):** PC modesto e Ultra baixo outra vez a 540p, geração de frames VIctory até 4X, os
   shaders de ray tracing só com o RAY TRACING do F1, sem o decal defrag e o heat haze; acabou o crash no arranque quando
   um torrent ou antivírus tem um ficheiro do jogo aberto, e nas Radeon RX 9000.
-- **101 FPS num interior:** a 30/11 o portátil do autor (RTX 5070 Ti) mostrou 101 FPS no overlay numa loja de armas,
-  com a 0.3.53. Os números do mundo aberto abaixo foram medidos antes.
 
 ### Antes neste ramo (28/11/2026)
 

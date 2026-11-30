@@ -55,8 +55,6 @@ du jeu n'est inclus.**
 - **FPS et démarrages (0.3.48-0.3.51) :** PC modeste et Ultra bas de nouveau en 540p, génération d'images VIctory
   jusqu'à 4X, les shaders de ray tracing seulement avec RAY TRACING dans F1, sans decal defrag ni heat haze ; plus de
   plantage au démarrage quand un client torrent ou un antivirus garde un fichier du jeu ouvert, ni sur Radeon RX 9000.
-- **101 FPS en intérieur :** le 30/11, le portable de l'auteur (RTX 5070 Ti) affichait 101 FPS dans l'overlay dans
-  une armurerie, avec la 0.3.53. Les chiffres du monde ouvert ci-dessous ont été mesurés avant.
 
 ### Avant sur cette branche (28/11/2026)
 

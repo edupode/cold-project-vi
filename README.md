@@ -76,8 +76,6 @@ included.**
 - **FPS and starts (0.3.48-0.3.51):** Modest PC and Ultra Low back at 540p, VIctory frame generation up to 4X, the ray
   tracing shaders only with F1's RAY TRACING, the decal defrag and heat haze left out; no more start crash when a
   torrent client or antivirus holds a game file open, or on the Radeon RX 9000.
-- **101 FPS indoors:** on 30/11 the author's RTX 5070 Ti laptop showed 101 FPS on the overlay in a gun shop with 0.3.53.
-  The open world figures below were measured earlier.
 
 ### Earlier on this branch (28/11/2026)
 
