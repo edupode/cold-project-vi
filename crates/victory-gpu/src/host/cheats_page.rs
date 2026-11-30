@@ -13,26 +13,28 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_BACK, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F1, VK_F8, VK_LEFT, VK_OEM_MINUS,
-    VK_OEM_PERIOD, VK_RETURN, VK_RIGHT, VK_UP,
+    GetAsyncKeyState, VK_BACK, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F1, VK_F8, VK_LEFT, VK_NEXT, VK_OEM_MINUS,
+    VK_OEM_PERIOD, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_UP,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 use super::{Line, ROWS, Tone, title_line};
 use crate::cheats::{self, CHEATS_OPEN, Kind, Narrow};
 use crate::trainer;
+use crate::trainer::more::{self, Ask, Toggle};
 
 /// The places listed one by one once a search has this many or fewer.
 const LISTED: usize = 8;
 
 /// Keys pressed, gathered every 10 ms (as the F1 menu's): F8, the arrows, Enter, Esc, Backspace,
-/// Delete, the digits of the top row, '.' and '-'. (The keypad's digits mark problems.)
+/// Delete, Page Up/Down, the digits of the top row, the letters, '.' and '-'. (The keypad's digits mark problems.)
 fn keys() -> &'static Mutex<Vec<u16>> {
     static KEYS: OnceLock<Mutex<Vec<u16>>> = OnceLock::new();
     KEYS.get_or_init(|| {
         let _ = std::thread::Builder::new().name("cheats menu keys".into()).spawn(|| {
-            let mut watched: Vec<u16> = vec![VK_F8, VK_F1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK, VK_DELETE, VK_OEM_PERIOD, VK_OEM_MINUS, 0x57];
+            let mut watched: Vec<u16> = vec![VK_F8, VK_F1, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK, VK_DELETE, VK_OEM_PERIOD, VK_OEM_MINUS, VK_PRIOR, VK_NEXT];
             watched.extend(0x30..=0x39);
+            watched.extend(0x41..=0x5A);
             let mut was = vec![false; watched.len()];
             loop {
                 std::thread::sleep(Duration::from_millis(10));
@@ -62,8 +64,8 @@ fn keys() -> &'static Mutex<Vec<u16>> {
 /// A line that can be picked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Row {
-    /// The trainer's lines (`crate::trainer`): the four switches, run speed, heal, wanted level, weapons.
-    Trainer(u8),
+    /// The trainer's lines (`crate::trainer`), by section ([`SECTIONS`]).
+    Trainer(T),
     Table(usize),
     Kind,
     Value,
@@ -74,16 +76,61 @@ enum Row {
     Mod(usize),
 }
 
-/// The trainer's lines after its switches.
-const T_RUN: u8 = 4;
-const T_HEAL: u8 = 5;
-const T_WANTED: u8 = 6;
-const T_WEAPONS: u8 = 7;
-const T_GAME_HEALTH: u8 = 8;
-const T_WEATHER: u8 = 9;
-const T_CAR: u8 = 10;
-const T_REPAIR: u8 = 11;
-const TRAINER_ROWS: u8 = 12;
+/// A line of the trainer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum T {
+    /// One of `trainer::Switch::ALL` (kept for the next start).
+    Switch(u8),
+    /// One of `more::Toggle::ALL`.
+    Toggle(u8),
+    Run,
+    Heal,
+    Wanted,
+    AllowWeapons,
+    GameHealth,
+    GiveAll,
+    Weapon,
+    Vehicle,
+    Car,
+    Repair,
+    Flip,
+    Boost,
+    Waypoint,
+    Ahead,
+    SavePlace,
+    Place,
+    Hour,
+    Weather,
+    NextWeather,
+    Slow,
+    LaunchCars,
+    LaunchPeople,
+    Clear,
+}
+
+/// The trainer's sections, in the menu's order.
+const SECTIONS: [(&str, &[T]); 6] = [
+    ("PLAYER", &[T::Switch(0), T::Switch(1), T::Switch(2), T::Switch(3), T::Toggle(0), T::Run, T::Heal, T::Wanted, T::AllowWeapons, T::GameHealth]),
+    ("WEAPONS", &[T::GiveAll, T::Weapon]),
+    ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2)]),
+    ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
+    ("WORLD", &[T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
+    ("CHAOS", &[T::LaunchCars, T::LaunchPeople, T::Clear]),
+];
+
+/// The next index of a list of `len` (`by` steps, round).
+fn round(i: usize, by: isize, len: usize) -> usize {
+    if len == 0 {
+        return 0;
+    }
+    let n = len as isize;
+    (((i as isize + by) % n + n) % n) as usize
+}
+
+/// The first name after `i` starting with `letter` (round), else `i`.
+fn jump(names: &[String], i: usize, letter: char) -> usize {
+    (1..=names.len()).map(|k| (i + k) % names.len()).find(|&j| names[j].starts_with(letter)).unwrap_or(i)
+}
 
 const NARROWS: [(&str, Narrow); 4] = [
     ("SEARCH AGAIN: CHANGED", Narrow::Changed),
@@ -101,13 +148,18 @@ pub(super) struct Page {
     seen: (bool, u64, usize),
     /// The game's cheat car picked (0..8).
     car: u8,
+    /// Picked in the lists: a vehicle, a weapon, a saved place, a weather (0: changing by itself).
+    vehicle: usize,
+    weapon: usize,
+    place: usize,
+    weather: usize,
 }
 
 impl Page {
     pub(super) fn new() -> Page {
         let _ = keys();
-        let at = Row::Trainer(0);
-        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0 }
+        let at = Row::Trainer(T::Switch(0));
+        Page { at, typed: String::new(), kind: Kind::Whole, note: String::new(), seen: (false, 0, 0), car: 0, vehicle: 0, weapon: 0, place: 0, weather: 0 }
     }
 
     pub(super) fn open() -> bool {
@@ -119,7 +171,7 @@ impl Page {
     }
 
     fn rows_picked(&self) -> Vec<Row> {
-        let mut out: Vec<Row> = (0..TRAINER_ROWS).map(Row::Trainer).collect();
+        let mut out: Vec<Row> = SECTIONS.iter().flat_map(|(_, lines)| lines.iter().map(|&l| Row::Trainer(l))).collect();
         out.extend((0..cheats::table().len()).map(Row::Table));
         out.extend([Row::Kind, Row::Value, Row::New]);
         let found = cheats::search().found.lock().unwrap_or_else(|e| e.into_inner());
@@ -189,6 +241,14 @@ impl Page {
         match vk {
             VK_UP => self.step(-1),
             VK_DOWN => self.step(1),
+            VK_PRIOR | VK_NEXT => {
+                let by = if vk == VK_PRIOR { -10 } else { 10 };
+                if !self.list_step(by) {
+                    self.step(by.signum() * 5);
+                }
+            }
+            // A letter jumps in the lists (vehicles, weapons, places); elsewhere W watches the kept values.
+            0x41..=0x5A if self.list_jump(char::from(vk as u8)) => {}
             0x30..=0x39 => self.typed.push(char::from(vk as u8)),
             VK_OEM_PERIOD if !self.typed.contains('.') => self.typed.push('.'),
             VK_OEM_MINUS if self.typed.is_empty() => self.typed.push('-'),
@@ -196,19 +256,31 @@ impl Page {
                 self.typed.pop();
             }
             VK_LEFT | VK_RIGHT => match self.at {
-                Row::Trainer(T_RUN) => {
+                Row::Trainer(T::Run) => {
                     trainer::set_run_speed(trainer::next_run_speed(if vk == VK_LEFT { -1 } else { 1 }));
                     self.note = format!(" RUN SPEED {:.2}X", trainer::run_speed());
                 }
-                Row::Trainer(T_WANTED) => {
+                Row::Trainer(T::Wanted) => {
                     trainer::act(trainer::Action::WantedStep(vk == VK_RIGHT));
                     self.note = format!(" A WANTED STAR {}...", if vk == VK_RIGHT { "UP" } else { "DOWN" });
                 }
-                Row::Trainer(T_CAR) => {
+                Row::Trainer(T::Car) => {
                     let n = trainer::CHEAT_CARS.len() as u8;
                     self.car = if vk == VK_RIGHT { (self.car + 1) % n } else { (self.car + n - 1) % n };
                 }
-                Row::Trainer(i) if usize::from(i) < trainer::Switch::ALL.len() => self.trainer_switch(i),
+                Row::Trainer(T::Hour) => {
+                    let h = more::hour().unwrap_or(12);
+                    self.ask(Ask::Hour(if vk == VK_RIGHT { (h + 1) % 24 } else { (h + 23) % 24 }));
+                }
+                Row::Trainer(T::Slow) => {
+                    more::step_slow(if vk == VK_RIGHT { 1 } else { -1 });
+                    self.note = format!(" GAME SPEED {:.2}X", more::slow());
+                }
+                Row::Trainer(T::Switch(i)) => self.trainer_switch(i),
+                Row::Trainer(T::Toggle(i)) => self.toggle(i),
+                Row::Trainer(_) => {
+                    self.list_step(if vk == VK_RIGHT { 1 } else { -1 });
+                }
                 Row::Kind => {
                     self.kind = if self.kind == Kind::Whole { Kind::Decimal } else { Kind::Whole };
                     cheats::forget();
@@ -229,7 +301,7 @@ impl Page {
             }
             VK_RETURN => self.enter(),
             // W: which instructions write the kept values (the debug registers, up to four places).
-            0x57 => {
+            0x57 if !matches!(self.at, Row::Trainer(_)) => {
                 if crate::cheatwatch::watching() {
                     crate::cheatwatch::stop();
                     self.note = "WATCH STOPPED".to_owned();
@@ -254,15 +326,15 @@ impl Page {
             return;
         }
         match self.at {
-            Row::Trainer(T_RUN) => {
+            Row::Trainer(T::Run) => {
                 trainer::set_run_speed(trainer::next_run_speed(1));
                 self.note = format!(" RUN SPEED {:.2}X", trainer::run_speed());
             }
-            Row::Trainer(T_HEAL) => {
+            Row::Trainer(T::Heal) => {
                 trainer::act(trainer::Action::Heal);
                 self.note = " HEALING...".to_owned();
             }
-            Row::Trainer(T_WANTED) => {
+            Row::Trainer(T::Wanted) => {
                 let n = if self.typed.is_empty() { Some(0) } else { self.typed.parse::<u32>().ok().filter(|n| *n <= 6) };
                 match n {
                     Some(n) => {
@@ -273,27 +345,75 @@ impl Page {
                 }
                 self.typed.clear();
             }
-            Row::Trainer(T_WEAPONS) => {
+            Row::Trainer(T::AllowWeapons) => {
                 trainer::act(trainer::Action::AllowWeapons);
                 self.note = " ALLOWING WEAPONS HERE...".to_owned();
             }
-            Row::Trainer(T_GAME_HEALTH) => {
+            Row::Trainer(T::GameHealth) => {
                 trainer::act(trainer::Action::GameHealth);
                 self.note = " THE GAME'S HEALTH CHEAT...".to_owned();
             }
-            Row::Trainer(T_WEATHER) => {
+            Row::Trainer(T::NextWeather) => {
                 trainer::act(trainer::Action::NextWeather);
                 self.note = " THE NEXT WEATHER...".to_owned();
             }
-            Row::Trainer(T_CAR) => {
+            Row::Trainer(T::Car) => {
                 trainer::act(trainer::Action::SpawnCar(self.car));
                 self.note = format!(" CAR {}...", self.car + 1);
             }
-            Row::Trainer(T_REPAIR) => {
+            Row::Trainer(T::Repair) => {
                 trainer::act(trainer::Action::RepairCar);
                 self.note = " REPAIRING THE VEHICLE...".to_owned();
             }
-            Row::Trainer(i) => self.trainer_switch(i),
+            Row::Trainer(T::Switch(i)) => self.trainer_switch(i),
+            Row::Trainer(T::Toggle(i)) => self.toggle(i),
+            Row::Trainer(T::GiveAll) => self.ask(Ask::GiveAllWeapons),
+            Row::Trainer(T::Weapon) => {
+                let w = more::weapons().get(self.weapon).map(|w| w.0);
+                match w {
+                    Some(h) => self.ask(Ask::GiveWeapon(h)),
+                    None => self.note = " THE WEAPONS LIST LOADS ONCE YOU ARE IN THE WORLD".to_owned(),
+                }
+            }
+            Row::Trainer(T::Vehicle) => {
+                let v = more::vehicles().get(self.vehicle).map(|v| v.0);
+                match v {
+                    Some(h) => self.ask(Ask::SpawnVehicle(h)),
+                    None => self.note = " THE VEHICLES LIST LOADS ONCE YOU ARE IN THE WORLD".to_owned(),
+                }
+            }
+            Row::Trainer(T::Flip) => self.ask(Ask::Flip),
+            Row::Trainer(T::Boost) => self.ask(Ask::Boost),
+            Row::Trainer(T::Waypoint) => self.ask(Ask::ToWaypoint),
+            Row::Trainer(T::Ahead) => self.ask(Ask::Ahead),
+            Row::Trainer(T::SavePlace) => self.ask(Ask::SavePlace),
+            Row::Trainer(T::Place) => {
+                let n = more::places().len();
+                if self.place < n {
+                    self.ask(Ask::GoPlace(self.place));
+                } else {
+                    self.note = " NO PLACES YET: SAVE ONE FIRST (OR EDIT TELEPORTS.TXT)".to_owned();
+                }
+            }
+            Row::Trainer(T::Hour) => {
+                match self.typed.parse::<u32>().ok().filter(|h| *h < 24) {
+                    Some(h) => self.ask(Ask::Hour(h)),
+                    None => self.note = " TYPE AN HOUR 0-23 THEN ENTER, OR LEFT/RIGHT".to_owned(),
+                }
+                self.typed.clear();
+            }
+            Row::Trainer(T::Weather) => {
+                // The first is the weather changing by itself; then the game's types.
+                let w = if self.weather == 0 { None } else { more::weathers().get(self.weather - 1).map(|w| w.0) };
+                self.ask(Ask::Weather(w));
+            }
+            Row::Trainer(T::Slow) => {
+                more::step_slow(1);
+                self.note = format!(" GAME SPEED {:.2}X", more::slow());
+            }
+            Row::Trainer(T::LaunchCars) => self.ask(Ask::LaunchCars),
+            Row::Trainer(T::LaunchPeople) => self.ask(Ask::LaunchPeople),
+            Row::Trainer(T::Clear) => self.ask(Ask::ClearArea),
             Row::Table(i) => {
                 let mut table = cheats::table();
                 let Some(c) = table.get_mut(i) else { return };
@@ -387,21 +507,112 @@ impl Page {
         self.note = format!(" {} {}{}", s.label(), if on { "ON" } else { "OFF" }, if trainer::status() == "READY" { "" } else { " (APPLIED ONCE THE GAME RUNS)" });
     }
 
-    /// The trainer's line `i`: its name and what it shows.
-    fn trainer_line(&self, i: u8) -> Line {
-        let (name, shown) = match i {
-            T_RUN => ("RUN SPEED", if trainer::run_available() { format!("< {:.2}X >", trainer::run_speed()) } else { "NOT IN THIS VERSION".to_owned() }),
-            T_HEAL => ("HEAL NOW", "ENTER".to_owned()),
-            T_WANTED => (
+    fn toggle(&mut self, i: u8) {
+        let Some(&t) = Toggle::ALL.get(usize::from(i)) else { return };
+        if !more::available(t) {
+            self.note = format!(" {}: NOT IN THIS GAME VERSION", t.label());
+            return;
+        }
+        let on = !more::is_on(t);
+        more::set(t, on);
+        self.note = format!(" {} {}", t.label(), if on { "ON" } else { "OFF" });
+    }
+
+    fn ask(&mut self, a: Ask) {
+        if !more::ask_available(a) {
+            self.note = " NOT IN THIS GAME VERSION".to_owned();
+            return;
+        }
+        trainer::act(trainer::Action::More(a));
+        self.note = " ...".to_owned();
+    }
+
+    /// Left/Right (or Page Up/Down) in a list line; false when the line is not a list.
+    fn list_step(&mut self, by: isize) -> bool {
+        match self.at {
+            Row::Trainer(T::Vehicle) => self.vehicle = round(self.vehicle, by, more::vehicles().len()),
+            Row::Trainer(T::Weapon) => self.weapon = round(self.weapon, by, more::weapons().len()),
+            Row::Trainer(T::Place) => self.place = round(self.place, by, more::places().len()),
+            Row::Trainer(T::Weather) => self.weather = round(self.weather, by, more::weathers().len() + 1),
+            _ => return false,
+        }
+        true
+    }
+
+    /// A letter in a list line: the next name starting with it; false when the line is not a list.
+    fn list_jump(&mut self, letter: char) -> bool {
+        match self.at {
+            Row::Trainer(T::Vehicle) => {
+                let n: Vec<String> = more::vehicles().iter().map(|x| x.1.clone()).collect();
+                self.vehicle = jump(&n, self.vehicle, letter);
+            }
+            Row::Trainer(T::Weapon) => {
+                let n: Vec<String> = more::weapons().iter().map(|x| x.1.clone()).collect();
+                self.weapon = jump(&n, self.weapon, letter);
+            }
+            Row::Trainer(T::Place) => {
+                let n: Vec<String> = more::places().iter().map(|x| x.0.clone()).collect();
+                self.place = jump(&n, self.place, letter);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// The trainer's line: its name and what it shows.
+    fn trainer_line(&self, t: T) -> Line {
+        let off = || "NOT IN THIS VERSION".to_owned();
+        let enter = |a: Ask| if more::ask_available(a) { "ENTER".to_owned() } else { off() };
+        let pick = |i: usize, len: usize, name: Option<String>, what: &str| match name {
+            Some(n) => format!("< {} >  {}/{len}", n.chars().take(30).collect::<String>(), i + 1),
+            None => format!("{what} LOAD IN THE WORLD"),
+        };
+        let (name, shown): (&str, String) = match t {
+            T::Run => ("RUN SPEED", if trainer::run_available() { format!("< {:.2}X >", trainer::run_speed()) } else { off() }),
+            T::Heal => ("HEAL NOW", "ENTER".to_owned()),
+            T::Wanted => (
                 "WANTED LEVEL",
                 format!("{}  < -1 +1 >  OR 0-6, ENTER", trainer::wanted_seen().map_or("?".to_owned(), |w| format!("NOW {w}"))),
             ),
-            T_WEAPONS => ("ALLOW WEAPONS", "ENTER".to_owned()),
-            T_GAME_HEALTH => ("HEALTH+ARMOUR+CAR (GAME'S)", "ENTER".to_owned()),
-            T_WEATHER => ("NEXT WEATHER", "ENTER".to_owned()),
-            T_CAR => ("SPAWN CAR (GAME'S CHEAT)", format!("< CAR {} OF {} >  ENTER", self.car + 1, trainer::CHEAT_CARS.len())),
-            T_REPAIR => ("REPAIR MY CAR", "ENTER".to_owned()),
-            _ => {
+            T::AllowWeapons => ("ALLOW WEAPONS HERE", "ENTER".to_owned()),
+            T::GameHealth => ("HEALTH+ARMOUR+CAR (GAME CHEAT)", "ENTER".to_owned()),
+            T::GiveAll => ("GIVE ALL WEAPONS", enter(Ask::GiveAllWeapons)),
+            T::Weapon => {
+                let w = more::weapons();
+                ("GIVE WEAPON (A-Z JUMPS)", pick(self.weapon, w.len(), w.get(self.weapon).map(|x| x.1.clone()), "WEAPONS"))
+            }
+            T::Vehicle => {
+                let v = more::vehicles();
+                ("SPAWN VEHICLE (A-Z JUMPS)", pick(self.vehicle, v.len(), v.get(self.vehicle).map(|x| x.1.clone()), "VEHICLES"))
+            }
+            T::Car => ("SPAWN CAR (GAME CHEAT)", format!("< CAR {} OF {} >  ENTER", self.car + 1, trainer::CHEAT_CARS.len())),
+            T::Repair => ("REPAIR MY CAR", "ENTER".to_owned()),
+            T::Flip => ("FLIP MY CAR UPRIGHT", enter(Ask::Flip)),
+            T::Boost => ("BOOST MY CAR", enter(Ask::Boost)),
+            T::Waypoint => ("TO THE MAP WAYPOINT", enter(Ask::ToWaypoint)),
+            T::Ahead => ("10 M AHEAD (THROUGH WALLS)", enter(Ask::Ahead)),
+            T::SavePlace => ("SAVE THIS PLACE", enter(Ask::SavePlace)),
+            T::Place => {
+                let p = more::places();
+                ("GO TO PLACE", if p.is_empty() { "NONE SAVED YET".to_owned() } else { pick(self.place, p.len(), p.get(self.place).map(|x| x.0.clone()), "") })
+            }
+            T::Hour => ("TIME OF DAY", more::hour().map_or("?".to_owned(), |h| format!("< {h:02}:00 >  OR 0-23, ENTER"))),
+            T::Weather => {
+                let w = more::weathers();
+                let name = if self.weather == 0 { "CHANGES BY ITSELF".to_owned() } else { w.get(self.weather - 1).map_or("?".to_owned(), |x| x.1.clone()) };
+                let held = more::held_weather().and_then(|h| w.iter().find(|x| x.0 == h).map(|x| x.1.clone()));
+                ("WEATHER", format!("< {name} >  ENTER{}", held.map_or(String::new(), |h| format!("  (HELD: {h})"))))
+            }
+            T::NextWeather => ("NEXT WEATHER (GAME CHEAT)", "ENTER".to_owned()),
+            T::Slow => ("GAME SPEED (SLOW MOTION)", if more::slow_available() { format!("< {:.2}X >", more::slow()) } else { off() }),
+            T::LaunchCars => ("THROW THE CARS AROUND UP", enter(Ask::LaunchCars)),
+            T::LaunchPeople => ("THROW THE PEOPLE AROUND UP", enter(Ask::LaunchPeople)),
+            T::Clear => ("CLEAR THE AREA", enter(Ask::ClearArea)),
+            T::Toggle(i) => {
+                let t = Toggle::ALL[usize::from(i)];
+                (t.label(), (if !more::available(t) { "NOT IN THIS VERSION" } else if more::is_on(t) { "< ON >" } else { "< OFF >" }).to_owned())
+            }
+            T::Switch(i) => {
                 let s = trainer::Switch::ALL[usize::from(i)];
                 let shown = if !trainer::available(s) {
                     "NOT IN THIS VERSION"
@@ -413,7 +624,7 @@ impl Page {
                 (s.label(), shown.to_owned())
             }
         };
-        self.line(Row::Trainer(i), name, &shown)
+        self.line(Row::Trainer(t), name, &shown)
     }
 
     fn freeze_cheat(&mut self, i: usize) {
@@ -458,9 +669,12 @@ impl Page {
             Line::plain(" TYPE THE VALUE THE GAME SHOWS, ENTER SEARCHES MEMORY FOR IT", Tone::Muted, Tone::Back),
             Line::new(Tone::Back),
         ];
-        out.push(Line::plain(&format!(" TRAINER: {}   ENTER SWITCHES, KEPT FOR NEXT TIME", trainer::status()), Tone::Muted, Tone::Back));
-        for i in 0..TRAINER_ROWS {
-            out.push(self.trainer_line(i));
+        out.push(Line::plain(&format!(" TRAINER: {}", trainer::status()), Tone::Muted, Tone::Back));
+        for (section, lines) in SECTIONS {
+            out.push(Line::plain(&format!(" - {section} -"), Tone::Note, Tone::Back));
+            for &l in lines {
+                out.push(self.trainer_line(l));
+            }
         }
         out.push(Line::new(Tone::Back));
         let table: Vec<(String, Option<usize>, cheats::Kind, Option<f64>, bool)> =
@@ -553,7 +767,7 @@ impl Page {
             out.push(Line::new(Tone::Back));
         }
         out.push(Line::plain(if self.note.is_empty() { " MODS: DLLS IN THE MODS FOLDER BESIDE VICTORY.EXE" } else { &self.note }, Tone::Note, Tone::Back));
-        out.push(Line::plain(" NUMBERS ON THE TOP ROW. THE KEYPAD MARKS PROBLEMS.", Tone::Muted, Tone::Back));
+        out.push(Line::plain(" ENTER DOES  LEFT/RIGHT CHANGES  A-Z, PGUP/PGDN IN LISTS", Tone::Muted, Tone::Back));
         out
     }
 }

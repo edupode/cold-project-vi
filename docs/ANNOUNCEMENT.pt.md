@@ -1,12 +1,13 @@
-## Julia's Launcher 0.3.53 já saiu 🎮
+## Julia's Launcher 0.3.54 já saiu 🎮
 
-**Cheats no F8**
-Carrega em **F8** no jogo: **Cima/Baixo** escolhe, **Enter** liga ou faz, **Esquerda/Direita** muda um valor, **F8/Esc** fecha.
-🛡️ **Invencível** · 🔫 **Munição infinita** · 🏃 **Stamina infinita** · 🚓 **Nunca procurado** · ⚡ **Velocidade a correr** 1x-2x · ❤️ **Curar agora** · ⭐ **Nível de procurado** (Esquerda/Direita uma estrela, ou escreve 0-6) · 🔓 **Permitir armas**
-🎲 **Os cheats do próprio jogo:** vida + colete + reparar o carro, clima seguinte, 8 carros, reparar o meu carro.
-💾 O que ligares fica ligado na vez seguinte. Na vizinhança do Jason o próprio jogo não deixa pegar em armas e mantém o procurado em 0.
+**Muitos mais cheats no F8**
+O menu está agora por secções: PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS. Numa lista, uma letra salta para os nomes que começam por ela.
+🚗 **Qualquer veículo** do jogo pelo nome (327), e ficas lá dentro · 🔫 **Qualquer arma** (131) ou **todas**, 9999 balas
+🕊️ **Noclip:** voa através das paredes (WASD, Espaço, Ctrl, Shift) · 📍 **Teleporte** para o ponto do mapa, 10 m à frente, ou para sítios que guardas
+🚘 **O teu carro:** endireitar, impulso, sem dano · 🌙 **Mundo:** hora do dia, parar o tempo, qualquer clima, câmara lenta
+💥 **Caos:** atira os carros ou as pessoas à volta pelo ar, limpa a zona
 📄 A lista toda e as teclas: https://github.com/edupode/cold-project-vi/blob/edupode/docs/CHEATS.pt.md
-🔧 **Radeon:** a correção dos objetos que desapareciam (do Whiplash), ligada sozinha.
+🔧 **Radeon RX 9000:** mais 3 shaders que rebentavam o compilador da AMD no arranque ficam de fora, e um novo fica de fora sozinho depois do primeiro crash.
 
 **Instalar**
 🔄 Na 0.3.29 ou mais recente instala-se sozinha em 5 minutos com o jogo fechado; mais antigas: descarrega uma vez (abaixo).

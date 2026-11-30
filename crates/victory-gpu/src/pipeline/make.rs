@@ -73,13 +73,103 @@ fn named(shaders: &[Arc<Shader>], name: &[u8]) -> bool {
 fn leave_out() -> &'static [String] {
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
     HASHES.get_or_init(|| {
-        std::env::var("VICTORY_LEAVE_OUT")
+        let mut hashes: Vec<String> = std::env::var("VICTORY_LEAVE_OUT")
             .unwrap_or_default()
             .split(',')
             .map(|h| h.trim().to_ascii_lowercase())
-            .filter(|h| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-            .collect()
+            .filter(|h| is_hash(h))
+            .collect();
+        let crashed = compiler_crashed();
+        if !crashed.is_empty() {
+            tracing::warn!(
+                ?crashed,
+                "left out: shaders AMD's compiler crashed on in earlier games (compiler-crashes.txt; delete it to try them again)"
+            );
+        }
+        for h in crashed {
+            if !hashes.contains(&h) {
+                hashes.push(h);
+            }
+        }
+        hashes
     })
+}
+
+fn is_hash(h: &str) -> bool {
+    h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `compiler-crashes.txt` beside the pipeline lists: one shader hash a line
+/// (then a `#` note) that AMD's shader compiler crashed on while this PC made
+/// its pipeline. Radeon RX 9070 XT / 9060 XT (RDNA 4) players stopped inside
+/// amdxc64.dll+0x861b9f making the compute pipelines of f16876929fa64f9f,
+/// 7b956e1f6d56609f, a4df980a1c65fdbe and 842de0c32bc8dcc5 (reports of
+/// 29-30/11/2026), each time again at every start until a release named it:
+/// written down at the crash, a shader costs one start.
+static CRASH_FILE: OnceLock<std::path::PathBuf> = OnceLock::new();
+/// The most shaders written down: a compiler that crashes on everything is
+/// not a few bad shaders.
+const MOST_CRASHED: usize = 32;
+
+pub(super) fn compiler_crashes_in(file: std::path::PathBuf) {
+    let _ = CRASH_FILE.set(file);
+}
+
+fn compiler_crashed() -> Vec<String> {
+    let Some(file) = CRASH_FILE.get() else { return Vec::new() };
+    parse_crashed(&std::fs::read_to_string(file).unwrap_or_default())
+}
+
+fn parse_crashed(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let h = line.split('#').next().unwrap_or("").trim().to_ascii_lowercase();
+        if is_hash(&h) && !out.contains(&h) && out.len() < MOST_CRASHED {
+            out.push(h);
+        }
+    }
+    out
+}
+
+/// The shader hashes in a pipeline's label (`[compute 7b956e1f6d56609f]`).
+fn hashes_in(label: &str) -> Vec<String> {
+    label
+        .split(|c: char| !c.is_ascii_hexdigit())
+        .filter(|w| is_hash(w))
+        .map(str::to_ascii_lowercase)
+        .collect()
+}
+
+/// An unhandled exception at `at` while this thread made the pipeline of
+/// `making` (its label): in AMD's compiler, its shaders are written down.
+pub(super) fn learn_from_crash(at: &str, making: &str) -> String {
+    if !at.to_ascii_lowercase().starts_with("amdxc64.dll") {
+        return String::new();
+    }
+    let Some(file) = CRASH_FILE.get() else { return String::new() };
+    let before = compiler_crashed();
+    if before.len() >= MOST_CRASHED {
+        return String::new();
+    }
+    let new: Vec<String> = hashes_in(making).into_iter().filter(|h| !before.contains(h)).collect();
+    if new.is_empty() {
+        return String::new();
+    }
+    let mut text = String::new();
+    for h in &new {
+        text.push_str(&format!("{h}  # AMD's compiler crashed making its pipeline ({at})\n"));
+    }
+    use std::io::Write;
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .and_then(|mut f| f.write_all(text.as_bytes()));
+    format!(
+        "  left out from the next start (AMD's compiler crashed on it): {} -> {} ({written:?})",
+        new.join(", "),
+        file.display()
+    )
 }
 
 /// The light in the water's volume, in tiles (`water_shading:CS_TransmissionVolumetrics_Tiled`
@@ -742,6 +832,18 @@ mod tests {
     /// A pipeline left out on purpose (a ray-tracing resolve without the structure builder)
     /// is never queued, so never made: it is counted as left out, and named so, not as
     /// "being made" (some 630 indirect dispatches a frame were, in every gameplay frame).
+    /// The crash report's label of the pipeline being made gives the shaders to
+    /// write down; the file is read back by hash, notes and repeats aside.
+    #[test]
+    fn compiler_crashes_are_read_back_by_shader() {
+        assert_eq!(hashes_in("[compute 7b956e1f6d56609f]"), vec!["7b956e1f6d56609f".to_owned()]);
+        assert_eq!(hashes_in("[vertex 0123456789abcdef, pixel FEDCBA9876543210]").len(), 2);
+        assert!(hashes_in("60d0074ae0dad34b208aed9744357b73").is_empty(), "a pipeline key is not a shader hash");
+        let text = "7b956e1f6d56609f  # AMD's compiler crashed (amdxc64.dll+0x861b9f)\n\nnot a hash\n7B956E1F6D56609F\n842de0c32bc8dcc5\n";
+        assert_eq!(parse_crashed(text), vec!["7b956e1f6d56609f".to_owned(), "842de0c32bc8dcc5".to_owned()]);
+        assert!(learn_from_crash("victory.exe+0x10", "[compute 7b956e1f6d56609f]").is_empty(), "only AMD's compiler");
+    }
+
     #[test]
     fn pipelines_left_out_are_counted_and_never_queued() {
         let mut p = Pending::new(Vec::new(), None);

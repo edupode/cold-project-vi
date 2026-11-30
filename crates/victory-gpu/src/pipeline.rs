@@ -840,6 +840,22 @@ mod library;
 pub fn calls_now() -> String {
     library::calls_now()
 }
+
+/// Where the shaders a driver's compiler crashed on are kept
+/// (`compiler-crashes.txt`): left out from the start of this run on. Called
+/// before the title makes its first pipeline.
+#[cfg(windows)]
+pub fn compiler_crashes_in(file: std::path::PathBuf) {
+    make::compiler_crashes_in(file);
+}
+
+/// For an unhandled exception at `at` (`module+0xoffset`): when it is in
+/// AMD's shader compiler and this thread was making a pipeline, its shaders
+/// are written down and left out at the next start (`victory_loader::crash_learn`).
+#[cfg(windows)]
+pub fn learn_from_crash(at: &str) -> String {
+    library::this_thread_making().map_or_else(String::new, |making| make::learn_from_crash(at, &making))
+}
 #[cfg(windows)]
 mod make;
 #[cfg(windows)]

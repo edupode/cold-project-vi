@@ -71,6 +71,8 @@ const WANTED_DOWN: Site = Site { name: "WANTED_DOWN", rva: 0x02367CB0, bytes: &[
 const WEATHER_NEXT: Site = Site { name: "WEATHER_NEXT", rva: 0x023720A0, bytes: &[0x56, 0x57, 0x53, 0xc5, 0xfa, 0x10, 0x05, 0xed, 0x40, 0x7d, 0x08, 0xc5, 0xfa, 0x10, 0x0d, 0x29, 0x4e, 0xc5, 0x03, 0x31, 0xc0, 0x4c, 0x8d, 0x1d] };
 const CHEAT_SPAWN_VEHICLE: Site = Site { name: "CHEAT_SPAWN_VEHICLE", rva: 0x03011D30, bytes: &[0x56, 0x48, 0x81, 0xec, 0xe0, 0x07, 0x00, 0x00, 0xc5, 0xf8, 0x29, 0xb4, 0x24, 0xd0, 0x07, 0x00, 0x00, 0x48, 0x8d, 0x74, 0x24, 0x2c, 0x45, 0x31] };
 const VEHICLE_REQUEST_FIX: Site = Site { name: "VEHICLE_REQUEST_FIX", rva: 0x01D1B1C0, bytes: &[0x56, 0x48, 0x83, 0xec, 0x20, 0x48, 0x89, 0xce, 0x8b, 0x89, 0x9c, 0x00, 0x00, 0x00, 0xe8, 0x6d, 0xe4, 0x32, 0x03, 0x48, 0x85, 0xc0, 0x74, 0x08] };
+/// The game's cheat-effect table: one function address per cheat id (0..16), what its handler runs.
+const CHEAT_TABLE: u32 = 0x063B_6D10;
 /// In the health cheat: `mov rdi, [rip+X]`, X = [`PLAYER_VEHICLE`].
 const PLAYER_VEHICLE_READ: Site = Site { name: "PLAYER_VEHICLE_READ", rva: 0x03011A91, bytes: &[0x48, 0x8b, 0x3d, 0x30, 0x46, 0xb6, 0x07] };
 /// The player's vehicle (the one in, or the last one), what the health cheat repairs.
@@ -185,6 +187,11 @@ pub enum Action {
     SpawnCar(u8),
     /// The player's vehicle (the one in, or the last one) repaired, as the health cheat does.
     RepairCar,
+    /// Any vehicle or weapon, teleports, the vehicle, the world ([`more`]).
+    More(more::Ask),
+    /// One entry of the game's cheat-effect table (`image+0x63B6D10`), as its handler runs it (the watch
+    /// file's `trainer gamecheat <n>`, to find what entries 0, 1 and 5 do).
+    GameCheatEntry(u8),
 }
 
 impl Action {
@@ -200,6 +207,8 @@ impl Action {
             Action::NextWeather => &[WEATHER_NEXT],
             Action::SpawnCar(_) => &[CHEAT_SPAWN_VEHICLE],
             Action::RepairCar => &[VEHICLE_REQUEST_FIX, PLAYER_VEHICLE_READ],
+            Action::More(a) => a.needs(),
+            Action::GameCheatEntry(_) => &[GAME_CHEAT_HEALTH],
         }
     }
 }
@@ -356,6 +365,45 @@ pub fn command(words: &[&str]) -> String {
             Ok(n) if (1..=CHEAT_CARS.len() as u8).contains(&n) => act(Action::SpawnCar(n - 1)),
             _ => return "trainer: car 1..8".to_owned(),
         },
+        ["noclip", how] => more::set(more::Toggle::Noclip, *how == "on"),
+        ["freeze", how] => more::set(more::Toggle::FreezeClock, *how == "on"),
+        ["carproof", how] => more::set(more::Toggle::CarNoDamage, *how == "on"),
+        ["slow"] => more::step_slow(1),
+        ["allweapons"] => act(Action::More(more::Ask::GiveAllWeapons)),
+        ["waypoint"] => act(Action::More(more::Ask::ToWaypoint)),
+        ["ahead"] => act(Action::More(more::Ask::Ahead)),
+        ["save"] => act(Action::More(more::Ask::SavePlace)),
+        ["flip"] => act(Action::More(more::Ask::Flip)),
+        ["boost"] => act(Action::More(more::Ask::Boost)),
+        ["arm"] => act(Action::More(more::Ask::ArmEveryone)),
+        ["launch", "cars"] => act(Action::More(more::Ask::LaunchCars)),
+        ["launch", "people"] => act(Action::More(more::Ask::LaunchPeople)),
+        ["clear"] => act(Action::More(more::Ask::ClearArea)),
+        ["hour", h] => match h.parse::<u32>() {
+            Ok(h) if h < 24 => act(Action::More(more::Ask::Hour(h))),
+            _ => return "trainer: hour 0..23".to_owned(),
+        },
+        ["weapon", n] | ["vehicle", n] => {
+            let Ok(n) = n.parse::<usize>() else { return "trainer: weapon|vehicle <index>".to_owned() };
+            let ask = if words[0] == "weapon" {
+                more::weapons().get(n).map(|w| more::Ask::GiveWeapon(w.0))
+            } else {
+                more::vehicles().get(n).map(|v| more::Ask::SpawnVehicle(v.0))
+            };
+            match ask {
+                Some(a) => act(Action::More(a)),
+                None => return "trainer: no such index".to_owned(),
+            }
+        }
+        ["lists"] => {
+            let v: Vec<String> = more::vehicles().iter().take(400).enumerate().map(|(i, v)| format!("{i}:{}", v.1)).collect();
+            let w: Vec<String> = more::weapons().iter().enumerate().map(|(i, w)| format!("{i}:{}", w.1)).collect();
+            return format!("trainer: {} vehicles [{}] {} weapons [{}]", more::vehicles().len(), v.join(", "), w.len(), w.join(", "));
+        }
+        ["gamecheat", n] => match n.parse::<usize>() {
+            Ok(n) if n < 16 => act(Action::GameCheatEntry(n as u8)),
+            _ => return "trainer: gamecheat 0..15".to_owned(),
+        },
         ["wanted", n] => match n.parse::<u32>() {
             Ok(n) if n <= WANTED_MAX => act(Action::Wanted(n)),
             _ => return "trainer: wanted 0..6".to_owned(),
@@ -433,9 +481,11 @@ pub fn install(dir: &Path) {
         ENTITY_TO_SCRIPT_HANDLE, PED_SET_WEAPONS_ENABLED, GAME_CHEAT_HEALTH, WANTED_UP, WANTED_DOWN, WEATHER_NEXT,
         CHEAT_SPAWN_VEHICLE, VEHICLE_REQUEST_FIX, PLAYER_VEHICLE_READ,
     ];
-    let broken: Vec<&'static str> = all.iter().filter(|s| !site_matches(base, s)).map(|s| s.name).collect();
+    let mut broken: Vec<&'static str> = all.iter().chain(more::SITES).filter(|s| !site_matches(base, s)).map(|s| s.name).collect();
+    broken.extend(more::slot_broken(base));
+    let all = all.len() + more::SITES.len();
     if broken.is_empty() {
-        tracing::warn!(functions = all.len(), "trainer: every game function it uses is where VIper's map says");
+        tracing::warn!(functions = all, "trainer: every game function it uses is where VIper's map says");
     } else {
         tracing::warn!(?broken, "trainer: these game functions differ from 1.0.2.1; the cheats that use them are off");
     }
@@ -454,6 +504,7 @@ pub fn install(dir: &Path) {
         tracing::warn!(path = %path.display(), ?on, run = run_speed(), "trainer: switches from the last time");
     }
     let _ = FILE.set(path);
+    more::load_places(dir);
     if !hook_ok {
         return;
     }
@@ -702,6 +753,7 @@ impl Work {
         for a in actions {
             self.run(a, ped);
         }
+        more::service(ped, now);
         let new_ped = (ped, slot) != self.ped;
         if !new_ped && !DIRTY.swap(false, Ordering::Relaxed) && now.saturating_sub(self.checked) < KEEP_MS {
             return;
@@ -911,6 +963,22 @@ impl Work {
                 game!(CHEAT_SPAWN_VEHICLE, fn(u64))(model);
                 note(format!("car {} asked for: it appears beside the player in a moment", i + 1));
             }
+            Action::More(a) => more::run(a, ped, now_ms()),
+            Action::GameCheatEntry(n) => {
+                // The table holds the effects' addresses as the image was placed (relocated): one inside
+                // the image's code is called; anything else is not.
+                let (base, size) = cheats::image();
+                let f = rd_u64(base + CHEAT_TABLE as usize + 8 * usize::from(n)).unwrap_or(0) as usize;
+                if f <= base || f >= base + size {
+                    note(format!("game cheat {n}: no function there"));
+                    return;
+                }
+                tracing::warn!(n, at = format_args!("image+{:#x}", f - base), "trainer: the game's cheat effect");
+                // SAFETY: an entry of the game's own table, called as its handler calls it (no arguments).
+                let call: extern "C" fn() = unsafe { std::mem::transmute(f) };
+                call();
+                note(format!("game cheat {n} run (image+{:X})", f - base));
+            }
             Action::RepairCar => {
                 let veh = rd_u64(base() + PLAYER_VEHICLE as usize).unwrap_or(0) as usize;
                 if veh == 0 {
@@ -923,6 +991,8 @@ impl Work {
         }
     }
 }
+
+pub mod more;
 
 #[cfg(test)]
 mod tests {

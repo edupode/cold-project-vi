@@ -2,7 +2,7 @@
 
 <img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=edupode%20remake%20%E2%80%94%20GTA%20VI%20(Xbox%20Series)%20on%20an%20RTX%20laptop&descAlignY=58&animation=fadeIn" alt="Cold Project VI - edupode remake" width="100%"/>
 
-<a href="#where-it-stands"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=FF5FA2&center=true&vCenter=true&width=680&lines=0.3.53%3A+F8+cheats+and+mods;Open+world+22-26+fps%2C+cutscenes+35%2B%2C+menus+60;NVIDIA+Smooth+Motion+set+up+for+you;Pipelines+loaded+before+the+game+opens;VI+Launcher%3A+one+window+to+build+and+play;Missions+playable%2C+long+sessions+without+crashes" alt="animation"/></a>
+<a href="#where-it-stands"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=FF5FA2&center=true&vCenter=true&width=680&lines=0.3.54%3A+any+car%2C+any+weapon%2C+noclip%2C+teleports;Open+world+22-26+fps%2C+cutscenes+35%2B%2C+menus+60;NVIDIA+Smooth+Motion+set+up+for+you;Pipelines+loaded+before+the+game+opens;VI+Launcher%3A+one+window+to+build+and+play;Missions+playable%2C+long+sessions+without+crashes" alt="animation"/></a>
 
 <p>
   <a href="#quick-start-julias-launcher"><img src="https://img.shields.io/badge/%F0%9F%8E%AE%20Julia%27s%20Launcher-start%20here-ff5fa2?style=for-the-badge" alt="Julia's Launcher"/></a>
@@ -61,8 +61,14 @@ GTA VI from **your own Xbox Series dump**, on Windows, through [VIctory](https:/
 (this branch: the cgbj build with the VIctory-NVIDIA lighting and many changes of our own). **No game files are
 included.**
 
-### What's new (30/11/2026, 0.3.53)
+### What's new (30/11/2026, 0.3.54)
 
+- **Many more F8 cheats (0.3.54):** in sections (PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS): any of the game's
+  327 vehicles by its name with you in it, any of its 131 weapons or all of them, noclip, teleport to the map waypoint
+  or to saved places, your car flipped, boosted or damage-proof, time of day, freeze time, any weather, slow motion,
+  cars and people thrown into the air, the area cleared. [docs/CHEATS.md](docs/CHEATS.md).
+- **Radeon RX 9000 (0.3.54):** 3 more shaders AMD's compiler crashed on at the start are left out, and a new one is
+  written down at its crash and left out from the next start.
 - **F8 cheats (0.3.53):** a trainer at the top of the F8 menu: invincible, infinite ammo, infinite stamina, never wanted,
   run speed 1x-2x, heal now, wanted stars, allow weapons; and the game's own cheats (health + armour + car, next weather,
   8 cars, repair my car). What you switch on stays on next time. Keys and limits: [docs/CHEATS.md](docs/CHEATS.md).
@@ -76,8 +82,6 @@ included.**
 - **FPS and starts (0.3.48-0.3.51):** Modest PC and Ultra Low back at 540p, VIctory frame generation up to 4X, the ray
   tracing shaders only with F1's RAY TRACING, the decal defrag and heat haze left out; no more start crash when a
   torrent client or antivirus holds a game file open, or on the Radeon RX 9000.
-- **101 FPS indoors:** on 30/11 the author's RTX 5070 Ti laptop showed 101 FPS on the overlay in a gun shop with 0.3.53.
-  The open world figures below were measured earlier.
 
 ### Earlier on this branch (28/11/2026)
 
@@ -201,6 +205,9 @@ off, F1's FIX STRETCHED FACES turns it on. A DLSS model saved by another launche
 fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card, same picture and FPS.
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
+
+**0.3.54:** many more F8 cheats: any vehicle or weapon by name, noclip, teleports, your car, time, weather, slow motion,
+chaos ([docs/CHEATS.md](docs/CHEATS.md)); 3 more Radeon RX 9000 start crashes fixed, a new one left out after its first crash.
 
 **0.3.53:** a cheats trainer in F8: invincible, infinite ammo and stamina, never wanted, run speed, heal, wanted stars,
 the game's own health, weather and car cheats; switches kept for the next game. The full list and keys: [docs/CHEATS.md](docs/CHEATS.md).

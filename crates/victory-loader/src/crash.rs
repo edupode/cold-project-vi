@@ -57,6 +57,18 @@ pub fn crash_note(note: fn() -> String) {
     let _ = NOTE.set(note);
 }
 
+/// What an unhandled exception teaches a crate above this one (the shader a
+/// driver's compiler crashed on, left out at the next start): called with
+/// where it happened (`module+0xoffset`), on the faulting thread; what it
+/// says (empty: nothing) is a line of the report. Not called for first-chance
+/// exceptions (a handler may still take them). It must not wait for a lock
+/// the crashing thread may hold.
+static LEARN: std::sync::OnceLock<fn(&str) -> String> = std::sync::OnceLock::new();
+
+pub fn crash_learn(learn: fn(&str) -> String) {
+    let _ = LEARN.set(learn);
+}
+
 pub fn log_crashes_to(file: std::path::PathBuf) {
     if LOG.set(file).is_ok() {
         let print = std::panic::take_hook();
@@ -656,6 +668,14 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
             // SAFETY: a plain query.
             let thread = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
             line(format!("  this thread {thread}; pipelines being made: {said}"));
+        }
+    }
+    if to_file
+        && let Some(learn) = LEARN.get()
+    {
+        let said = learn(&locate(at));
+        if !said.is_empty() {
+            line(said);
         }
     }
     if to_file {

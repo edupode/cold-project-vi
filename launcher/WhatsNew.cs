@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.54",
+            "  •  F8: any vehicle (by name, you get in) and any weapon, or all of them.",
+            "  •  Noclip, teleport to the map waypoint or saved places, your car flipped or boosted.",
+            "  •  Time of day, freeze time, any weather, slow motion; throw cars and people up.",
+            "  •  Radeon RX 9000: 3 more start crashes fixed; a new one is skipped after it.",
+            "",
             "IN 0.3.53",
             "  •  F8 cheats: invincible, infinite ammo and stamina, never wanted, run speed, heal, wanted stars.",
             "  •  The game's own cheats in F8 too: health+armour+car, next weather, 8 cars, repair my car.",
@@ -255,6 +261,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.54",
+            "  •  F8: qualquer veiculo (pelo nome, entras nele) e qualquer arma, ou todas.",
+            "  •  Noclip, teleporte para o ponto do mapa ou sitios guardados, o carro endireitado ou acelerado.",
+            "  •  Hora do dia, parar o tempo, qualquer clima, camara lenta; atirar carros e pessoas ao ar.",
+            "  •  Radeon RX 9000: mais 3 crashes no arranque corrigidos; um novo e saltado depois dele.",
+            "",
             "NA 0.3.53",
             "  •  Cheats no F8: invencivel, municao e stamina infinitas, nunca procurado, velocidade, curar, estrelas.",
             "  •  Os cheats do proprio jogo no F8: vida+colete+carro, clima seguinte, 8 carros, reparar o carro.",
@@ -491,6 +503,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.54",
+            "  •  F8 : n'importe quel véhicule (par son nom, tu montes dedans) et n'importe quelle arme, ou toutes.",
+            "  •  Noclip, téléportation au repère de la carte ou aux lieux sauvegardés, ta voiture remise sur roues ou lancée.",
+            "  •  Heure, temps figé, n'importe quelle météo, ralenti ; projeter voitures et gens en l'air.",
+            "  •  Radeon RX 9000 : 3 plantages de plus corrigés au démarrage ; un nouveau est évité après lui.",
+            "",
             "DANS LA 0.3.53",
             "  •  Triches dans F8 : invincible, munitions et endurance infinies, jamais recherché, vitesse, soin, étoiles.",
             "  •  Les triches du jeu lui-même aussi : santé+armure+voiture, météo suivante, 8 voitures, réparer.",
