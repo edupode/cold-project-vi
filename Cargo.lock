@@ -698,6 +698,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "victory-formats",
+ "victory-mod-api",
  "victory-pipeline",
  "victory-shader",
  "windows",
@@ -735,6 +736,10 @@ dependencies = [
  "victory-pe",
  "windows-sys",
 ]
+
+[[package]]
+name = "victory-mod-api"
+version = "0.1.0"
 
 [[package]]
 name = "victory-pe"
