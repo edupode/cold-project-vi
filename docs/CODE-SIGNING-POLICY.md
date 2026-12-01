@@ -18,7 +18,7 @@ Every one of them is built from this repository's source by GitHub Actions
 a person's PC. Each file gets a GitHub provenance attestation and a SHA-256 in `SHA256SUMS.txt`. Third-party
 files that the release carries (`nvsmooth30-version.dll`, MIT, built from
 [ItsAdeline/NVSmooth30](https://github.com/ItsAdeline/NVSmooth30)) are not signed by us. The game is not part
-of this project: players use their own dump.
+of this project: players use their own legally obtained copy of the game.
 
 ## Team and roles
 

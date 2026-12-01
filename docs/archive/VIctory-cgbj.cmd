@@ -6,7 +6,7 @@ rem  - a pasta do jogo, a cache e os saves deste PC;
 rem  - um log em victory-xtx-run\logs\cgbj-*.log (linhas de FPS e avisos).
 setlocal
 set "RUN=%USERPROFILE%\.codex\visualizations\2026\11\22\01a2020d-43d5-7ec3-a9e8-d56142dd6f82\victory-xtx-run"
-set "VICTORY_GAME_DIR=%USERPROFILE%\Downloads\dump private build"
+set "VICTORY_GAME_DIR=D:\Games\MyGame"
 set "VICTORY_CACHE_DIR=%RUN%\cache"
 set "VICTORY_DATA_DIR=%RUN%\data"
 set "VICTORY_LOG=warn,victory_gpu::host=info,victory_gpu::copystat=info"

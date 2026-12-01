@@ -1450,7 +1450,7 @@ namespace VIctoryLauncher
     }
 
 
-    // "Ready to play" and its checks ("✓ Dump verified  ✓ Binary ready ..."), drawn in a bordered panel.
+    // "Ready to play" and its checks ("✓ Game verified  ✓ Binary ready ..."), drawn in a bordered panel.
     class StatusStrip : Control
     {
         public string[] Items = new string[0];

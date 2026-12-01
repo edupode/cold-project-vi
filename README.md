@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=edupode%20remake%20%E2%80%94%20GTA%20VI%20(Xbox%20Series)%20on%20an%20RTX%20laptop&descAlignY=58&animation=fadeIn" alt="Cold Project VI - edupode remake" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=edupode%20remake%20%E2%80%94%20Xbox%20Series%20emulation%20on%20an%20RTX%20laptop&descAlignY=58&animation=fadeIn" alt="Cold Project VI - edupode remake" width="100%"/>
 
 <a href="#where-it-stands"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=20&pause=1200&color=FF5FA2&center=true&vCenter=true&width=680&lines=0.3.54%3A+any+car%2C+any+weapon%2C+noclip%2C+teleports;Open+world+22-26+fps%2C+cutscenes+35%2B%2C+menus+60;NVIDIA+Smooth+Motion+set+up+for+you;Pipelines+loaded+before+the+game+opens;VI+Launcher%3A+one+window+to+build+and+play;Missions+playable%2C+long+sessions+without+crashes" alt="animation"/></a>
 
@@ -57,7 +57,7 @@
 > Hope this helps anyone, missions are already possible and doesn't crash even after long sessions  
 > on menus it goes from 30-32/33fps now its 60 fixed  
 
-GTA VI from **your own Xbox Series dump**, on Windows, through [VIctory](https://github.com/Marvisak/VIctory)
+the game from **your own legally obtained copy**, on Windows, through [VIctory](https://github.com/Marvisak/VIctory)
 (this branch: the cgbj build with the VIctory-NVIDIA lighting and many changes of our own). **No game files are
 included.**
 
@@ -81,7 +81,7 @@ included.**
   button; Hardware & ID shows FPS by card series and by frame generation, measured only while you play.
 - **FPS and starts (0.3.48-0.3.51):** Modest PC and Ultra Low back at 540p, VIctory frame generation up to 4X, the ray
   tracing shaders only with F1's RAY TRACING, the decal defrag and heat haze left out; no more start crash when a
-  torrent client or antivirus holds a game file open, or on the Radeon RX 9000.
+  download manager or antivirus holds a game file open, or on the Radeon RX 9000.
 
 ### Earlier on this branch (28/11/2026)
 
@@ -225,7 +225,7 @@ and frame generation on Hardware & ID.
 **0.3.51:** FPS back on RTX 30/40 and 8 GB cards (Modest PC and Ultra Low at 540p again, VIctory frame generation up to 4X),
 F8 cheats menu (experimental) and mods (docs/MODS.md).
 
-**0.3.50:** no more start crash when a torrent client or antivirus holds a game file open, a 3-second PC test picks lighter
+**0.3.50:** no more start crash when a download manager or antivirus holds a game file open, a 3-second PC test picks lighter
 settings for slower processors, Modest PC and Ultra Low at 720p on 8 GB cards.
 
 **0.3.49:** the decal defrag and heat haze left out again (more FPS, no smears behind characters), the Radeon RX 9000
@@ -296,7 +296,7 @@ Every program in a release is built by GitHub Actions from this repository's cod
    first), finds your game folder on its own, prepares the shaders, sets Windows to best performance and
    system-managed virtual memory, and turns Smooth Motion on. By hand, the same steps are:
    - **Build VIctory** (once, several minutes);
-   - choose your **game folder** (the one with `game_scarlett_master.exe`);
+   - choose your **game folder** (the one with the game's `.exe`);
    - **Prepare shaders** (about 5 minutes; again after each rebuild);
    - press **★ Recommended setup** and **PLAY**.
 
@@ -333,9 +333,9 @@ English by default, **Português** and **Français** in the side bar; this page 
 
 | | |
 |---|---|
-| **Play** | Picks a preset from your hardware the first time.<br>**Presets:** Recommended (720p), Fastest and Modest PC (540p), **Ultra Low** (4-6 GB cards, 8-16 GB of RAM), Sharp and Classic cgbj (1080p), **Custom** (your values).<br>**Output:** 1080p, 1440p (2K) or 2160p (4K); the preset's scale applies on top (Recommended at 4K draws 2560x1440 and upscales).<br>A strip shows whether the dump, the emulator, the shaders and Windows are ready. A **yellow notice** lists what the game would run without (virtual memory, power, Resizable BAR, the dedicated graphics card, shaders) and opens the fix. |
+| **Play** | Picks a preset from your hardware the first time.<br>**Presets:** Recommended (720p), Fastest and Modest PC (540p), **Ultra Low** (4-6 GB cards, 8-16 GB of RAM), Sharp and Classic cgbj (1080p), **Custom** (your values).<br>**Output:** 1080p, 1440p (2K) or 2160p (4K); the preset's scale applies on top (Recommended at 4K draws 2560x1440 and upscales).<br>A strip shows whether the game, the emulator, the shaders and Windows are ready. A **yellow notice** lists what the game would run without (virtual memory, power, Resizable BAR, the dedicated graphics card, shaders) and opens the fix. |
 | **Stuck game** | A VIctory that stopped answering (a crash, an error window) never blocks PLAY: it turns into **CLOSE AND PLAY**, and **Close game** ends it. |
-| **Several game executables** | When the dump has more than one `game_scarlett*.exe`, you choose which one beside the game folder.<br>A broken file (a download that stopped, an encrypted package) is named before PLAY, instead of VIctory's "malformed image". |
+| **Several game executables** | When the game folder has more than one game executable, you choose which one beside the game folder.<br>A broken file (a download that stopped, an encrypted package) is named before PLAY, instead of VIctory's "malformed image". |
 | **Loading bar before the game** | Every pipeline earlier sessions drew with is made before the game opens, so there is no stutter the first time you see a place. |
 | **Setup** | Every first-run step, checked (✓/✗), with a button that does it, plus **Do everything for me**:<br>Rust, Build Tools, build, AMD engine, Defender, game folder, shaders, power, virtual memory, dedicated graphics card, Smooth Motion, Resizable BAR.<br>**Build** installs what it needs first. If the launcher is not inside the source folder, it downloads the source; this fixes `could not find Cargo.toml in ...\Downloads`. |
 | **Resizable BAR** | Checked the way the game sees it (D3D12's GPU upload heaps), not only in the BIOS.<br>The guide covers your motherboard maker's menus, NVIDIA's firmware update for early RTX 30 cards, and Windows 11 24H2.<br>When it cannot be turned on, it says what to do instead, and **I can't turn it on** stops the warning. |
@@ -468,3 +468,11 @@ Earlier upstream notes: [docs/archive/README-upstream.md](docs/archive/README-up
 ---
 
 Maintained by **@edupode** on GitHub: <https://github.com/edupode>
+
+## Legal
+
+No game files are in this repository or in its releases, and nothing extracted from a game: only source code, our own
+icon and screenshots of our own launcher. You need your **own legally obtained copy** of the game; this project does not
+provide one, help to get one, or bypass any protection. "Xbox" and "Xbox Series" are trademarks of Microsoft; every other
+name belongs to its owner. Not affiliated with or endorsed by Microsoft or any game publisher. Rights holders: see
+[LEGAL.md](LEGAL.md) to reach us.

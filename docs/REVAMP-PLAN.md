@@ -4,7 +4,7 @@
 
 | Fase | Estado |
 |---|---|
-| 0. Bugs reportados | **Feito.**<br>Corrigido: PLAY preso, vários exes, shaders falhados marcados como prontos, `warm` sem pasta (os 3 "os error 3" do relatório), dump estragado ("malformed image"), memória virtual, ReBAR "desligado" com a BIOS ligada, "Build does nothing", `Cargo.toml` em Downloads e as definições que se perdiam. |
+| 0. Bugs reportados | **Feito.**<br>Corrigido: PLAY preso, vários exes, shaders falhados marcados como prontos, `warm` sem pasta (os 3 "os error 3" do relatório), jogo estragado ("malformed image"), memória virtual, ReBAR "desligado" com a BIOS ligada, "Build does nothing", `Cargo.toml` em Downloads e as definições que se perdiam. |
 | 1. Releases + auto-update | **Feito no código.**<br>Pronto: `release.yml` (build + atestação + rascunho), `scripts/sign-release.ps1` (assina no teu PC), `Updater.cs` (verifica o GitHub de 5 em 5 minutos).<br>A chave privada está em `%USERPROFILE%\.vi-release\release-key.xml`.<br>**Falta:** publicar a primeira versão (tag `v0.2.0-edupode` + `sign-release.ps1`). |
 | 2. Instalador | **Feito no código** (`installer/VI.iss` + `--admin-setup`). Ainda não foi compilado: o Inno Setup não está neste PC; o CI compila-o. |
 | 3. Saúde dos shaders | **Feito** (página Shaders ao vivo, Reparar, Refazer tudo). |
@@ -49,7 +49,7 @@ Estado de partida: `ba23f29` (ramo `edupode`). O launcher é um único exe em C#
 | Bug | Causa provável | Correção |
 |---|---|---|
 | Fica um CMD aberto depois de um erro e o **PLAY não deixa jogar** | `Running()` (`VIctoryLauncher.cs:862`) conta qualquer `victory.exe` com janela. Um VIctory que rebentou e ficou com a consola ou o diálogo de erro aberto conta como "a correr". | O launcher guarda o PID do processo que ele próprio lançou. Um processo que não responde ou que já não é o nosso aparece como **"Sessão anterior presa: Fechar e jogar"**, um botão que termina a árvore de processos. O jogo deixa de ser lançado com `cmd /k`: o stdout vai para um ficheiro de log. |
-| **Mais do que um `game_scarlett*.exe`** na pasta do jogo | `GameExe` está fixo em `game_scarlett_master.exe` (`VIctoryLauncher.cs:775`) | Procurar `game_scarlett*.exe`. Se houver vários, mostrar uma lista (nome, tamanho, data) para escolher e guardar a escolha. Antes é preciso confirmar no Rust como o VIctory escolhe o exe (`VICTORY_GAME_DIR` + manifesto) e, se for preciso, acrescentar `VICTORY_GAME_EXE`. |
+| **Mais do que um game executable** na pasta do jogo | `GameExe` está fixo em `the game's executable` (`VIctoryLauncher.cs:775`) | Procurar game executable. Se houver vários, mostrar uma lista (nome, tamanho, data) para escolher e guardar a escolha. Antes é preciso confirmar no Rust como o VIctory escolhe o exe (`VICTORY_GAME_DIR` + manifesto) e, se for preciso, acrescentar `VICTORY_GAME_EXE`. |
 | **Criar os shaders falha** | Várias: pasta errada, preparação interrompida, driver atualizado (a cache fica inválida), disco cheio, antivírus a apagar ficheiros, caminhos com acentos ou caracteres não-ASCII | Página de saúde dos shaders (Fase 3) com uma verificação para cada uma destas causas e um botão "Reparar". |
 | Erros do launcher difíceis de recolher | Só vão para `%TEMP%\vi-launcher-error.txt` | "Gather errors" (Fase 7). |
 
@@ -321,7 +321,7 @@ modo, interruptores, PLAY) com o estilo da referência "Cold Project":
 - **Play, de cima para baixo:**
   1. Logotipo, descrição de uma linha e chips do hardware (GPU, VRAM, ReBAR, Smooth Motion)
      separados por `·`.
-  2. **Faixa de estado** com ✓ "Dump verified · Binary ready · 25,527 shaders cached" (vem da
+  2. **Faixa de estado** com ✓ "Game verified · Binary ready · 25,527 shaders cached" (vem da
      Fase 3, ao vivo) e os botões **Auto-Setup** e **Configure**.
   3. **RENDER PRESET:** cinco cartões numa fila (Recommended, Fastest, Modest PC, Sharp, Classic
      cgbj, e mais tarde Ultra Low e Custom). Cada cartão tem nome, resolução a ciano e uma linha

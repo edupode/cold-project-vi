@@ -102,7 +102,7 @@ Testes com o teu save (sempre numa cópia isolada, o teu save não foi tocado) e
 ## Trainer portado do Whiplash (30/11, tarde)
 
 - O Whiplash (github.com/Ancient-Souzou/Whiplash-Contribution) traz o trainer **VIper**, com o mapa de 108
-  funções do jogo. Os 108 batem byte a byte com o nosso `game_scarlett_master.exe` (a mesma build 1.0.2.1).
+  funções do jogo. Os 108 batem byte a byte com o nosso `the game's executable` (a mesma build 1.0.2.1).
   - Só copiámos endereços. O código é nosso e nada do Whiplash foi corrido nem compilado.
   - A cópia do código deles não tinha executáveis nem scripts que descarregassem coisas.
 - Novo `crates/victory-gpu/src/trainer.rs`:
