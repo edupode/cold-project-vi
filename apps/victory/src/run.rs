@@ -114,6 +114,8 @@ pub fn run(
     use victory_hle::{HleResolver, HostPolicy};
     use victory_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
+    // Under Wine or Proton: the settings that are fast there (`wine.rs`).
+    victory_hle::wine::adjust();
     if execute {
         check_cpu_features()?;
     }

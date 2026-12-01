@@ -42,6 +42,8 @@ pub use victory_gpu::pipeline::known as known_pipelines;
 #[cfg(windows)]
 pub use victory_gpu::pipeline::calls_now as pipeline_calls_now;
 #[cfg(windows)]
+pub use victory_gpu::wine;
+#[cfg(windows)]
 pub use victory_gpu::pipeline::{compiler_crashes_in as pipeline_compiler_crashes_in, learn_from_crash as pipeline_learn_from_crash};
 
 use victory_loader::{ImportResolver, Provenance, Resolution};

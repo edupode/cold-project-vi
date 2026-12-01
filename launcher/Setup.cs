@@ -628,14 +628,14 @@ namespace VIctoryLauncher
                 Why = L("NVIDIA's driver uses Resizable BAR only for the games on its list: this puts victory.exe on it (rBAR Enable, Enable v2, Options in its profile).",
                         "O driver da NVIDIA so usa o Resizable BAR nos jogos da lista dele: isto poe o victory.exe nessa lista (rBAR Enable, Enable v2, Options no perfil)."),
                 FixText = L("Turn on", "Ligar"),
-                Check = () => !hasNvidia || !rebarBios ? -1 : SmoothMotion.RebarSet() ? 1 : 0,
+                Check = () => !hasNvidia || !rebarBios ? -1 : RebarProfileDone() ? 1 : 0,
                 Applies = () => hasNvidia && rebarBios,
                 Fix = () => {
-                    var err = SmoothMotion.SetRebar(true);
+                    var err = SmoothMotion.SetRebar(true, RebarLimitWanted());
                     // The driver keeps its Resizable BAR settings for administrators (-137, NVAPI_INVALID_USER_PRIVILEGE):
                     // without them "Turn on" failed and the step stayed red. Asked once more as administrator.
                     if (err != null && err.Contains("-137"))
-                        err = Elevated(Application.ExecutablePath, "--rebar-profile") && SmoothMotion.RebarSet() ? null : L("Windows did not give administrator rights, or the driver refused it.", "O Windows nao deu permissoes de administrador, ou o driver recusou.", "Windows n'a pas donné les droits administrateur, ou le pilote a refusé.");
+                        err = Elevated(Application.ExecutablePath, "--rebar-profile " + (RebarLimitWanted() >> 20)) && RebarProfileDone() ? null : L("Windows did not give administrator rights, or the driver refused it.", "O Windows nao deu permissoes de administrador, ou o driver recusou.", "Windows n'a pas donné les droits administrateur, ou le pilote a refusé.");
                     if (err != null) Log("rBAR: " + err); else Log(L("Resizable BAR is on in victory.exe's driver profile.", "Resizable BAR ligado no perfil do driver do victory.exe."));
                     return err == null;
                 },
@@ -1447,8 +1447,8 @@ namespace VIctoryLauncher
             new Thread(() => {
                 try
                 {
-                    if (SmoothMotion.RebarSet()) return;
-                    var err = SmoothMotion.SetRebar(true);
+                    if (RebarProfileDone()) return;
+                    var err = SmoothMotion.SetRebar(true, RebarLimitWanted());
                     if (err != null && err.Contains("-137"))
                     {
                         // The question needs the window: the hardware is read before it is shown.
@@ -1459,10 +1459,45 @@ namespace VIctoryLauncher
                                     "Le Resizable BAR est activé dans le BIOS de ce PC, mais le pilote NVIDIA ne l'utilise pas encore pour VIctory.\n\nL'activer pour le jeu ? Windows demande les droits administrateur une fois.");
                         var yes = (bool)Invoke(new Func<bool>(() => MessageBox.Show(this, ask, "Resizable BAR", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes));
                         if (!yes) { WriteSetting("rebar_auto", "no"); Log(L("Resizable BAR in the driver: left off (Setup turns it on).", "Resizable BAR no driver: deixado desligado (o Preparar liga-o).", "Resizable BAR dans le pilote : laissé coupé (Préparer l'active).")); return; }
-                        err = Elevated(Application.ExecutablePath, "--rebar-profile") && SmoothMotion.RebarSet() ? null : L("Windows did not give administrator rights, or the driver refused it.", "O Windows nao deu permissoes de administrador, ou o driver recusou.", "Windows n'a pas donné les droits administrateur, ou le pilote a refusé.");
+                        err = Elevated(Application.ExecutablePath, "--rebar-profile " + (RebarLimitWanted() >> 20)) && RebarProfileDone() ? null : L("Windows did not give administrator rights, or the driver refused it.", "O Windows nao deu permissoes de administrador, ou o driver recusou.", "Windows n'a pas donné les droits administrateur, ou le pilote a refusé.");
                         if (err != null) WriteSetting("rebar_auto", "no");
                     }
                     Log(err == null ? L("Resizable BAR turned on in victory.exe's NVIDIA driver profile.", "Resizable BAR ligado no perfil do driver NVIDIA do victory.exe.", "Resizable BAR activé dans le profil du pilote NVIDIA de victory.exe.") : "rBAR: " + err);
+                }
+                catch (Exception) { }
+            }) { IsBackground = true }.Start();
+        }
+
+        // The rBAR size limit victory.exe's profile should hold: the card's own memory (SmoothMotion.RebarLimitFor).
+        ulong RebarLimitWanted()
+        {
+            return SmoothMotion.RebarLimitFor((int)(vramGb * 1024));
+        }
+
+        // Resizable BAR on in victory.exe's NVIDIA profile, with a size limit at least the card's memory (a profile
+        // made by 0.3.47-0.3.56 had none: the driver's default, about 1.5 GB at most for NVIDIA's own games).
+        bool RebarProfileDone()
+        {
+            return SmoothMotion.RebarSet() && SmoothMotion.RebarLimit() >= RebarLimitWanted();
+        }
+
+        // Resizable BAR off in the BIOS of a PC whose card has it: asked once, at a start, whether to see the guide
+        // (it says where the option is on this board and can restart into the BIOS, with a question first). Until
+        // 0.3.56 only Setup's step said so, and about half the players' PCs played without it (HARDWARE-STATS.md).
+        void AskRebarOnce()
+        {
+            if (!RebarMissing() || ReadSetting("rebar_asked") == "1") return;
+            new Thread(() => {
+                try
+                {
+                    for (int i = 0; i < 120 && !IsHandleCreated; i++) Thread.Sleep(250);
+                    if (!IsHandleCreated || IsDisposed) return;
+                    WriteSetting("rebar_asked", "1");
+                    var ask = L("Resizable BAR is off in this PC's BIOS, and your card has it.\n\nWith it the CPU writes the game straight into the video memory: the copies to the card, VIctory's slowest part, get faster.\n\nSee how to turn it on? The guide shows where the option is on your motherboard, and can restart into the BIOS (it asks first).",
+                                "O Resizable BAR esta desligado na BIOS deste PC, e a tua placa tem-no.\n\nCom ele o processador escreve o jogo diretamente na VRAM: as copias para a placa, a parte mais lenta do VIctory, ficam mais rapidas.\n\nVer como o ligar? O guia mostra onde esta a opcao na tua placa-mae e pode reiniciar para a BIOS (pergunta primeiro).",
+                                "Le Resizable BAR est désactivé dans le BIOS de ce PC, et ta carte le gère.\n\nAvec lui, le processeur écrit le jeu directement dans la mémoire vidéo : les copies vers la carte, la partie la plus lente de VIctory, vont plus vite.\n\nVoir comment l'activer ? Le guide montre où est l'option sur ta carte mère et peut redémarrer dans le BIOS (il demande d'abord).");
+                    var yes = (bool)Invoke(new Func<bool>(() => MessageBox.Show(this, ask, "Resizable BAR", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes));
+                    if (yes) BeginInvoke(new Action(ShowRebarGuide));
                 }
                 catch (Exception) { }
             }) { IsBackground = true }.Start();

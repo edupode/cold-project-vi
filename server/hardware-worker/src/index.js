@@ -93,13 +93,26 @@ async function stats(env) {
   // FPS: only PCs whose launcher measured a game (fps_median), a median of their medians; none for fewer than 3.
   const measured = list => list.filter(r => typeof r.fps_median === 'number' && r.fps_median > 0);
   const median = xs => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+  // Frames on the screen for each of the game's: the frame generation the PC played with (2X unless it names 3X/4X).
+  const shownTimes = r => { const g = String(r.fps_framegen || ''); const x = g.match(/(\d)\s*X/i);
+    return x ? Number(x[1]) : (!g || /^OFF$/i.test(g) ? 1 : 2); };
+  const quantile = (xs, q) => { const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; };
+  const r1 = x => Math.round(x * 10) / 10;
   const fps = list => {
     const m = measured(list);
     if (m.length < 3) return {};
-    const ms = f => { const v = m.filter(r => typeof r[f] === 'number'); return v.length >= 3 ? Math.round(median(v.map(r => r[f])) * 10) / 10 : undefined; };
-    return { fps_pcs: m.length, fps_median: Math.round(median(m.map(r => r.fps_median)) * 10) / 10, fps_low: Math.round(median(m.map(r => Number(r.fps_low) || 0)) * 10) / 10,
+    const ms = f => { const v = m.filter(r => typeof r[f] === 'number'); return v.length >= 3 ? r1(median(v.map(r => r[f]))) : undefined; };
+    const at = k => Math.round(m.filter(r => r.fps_median >= k).length / m.length * 100);
+    return { fps_pcs: m.length, fps_median: r1(median(m.map(r => r.fps_median))), fps_low: r1(median(m.map(r => Number(r.fps_low) || 0))),
+      fps_top25: r1(quantile(m.map(r => r.fps_median), 0.75)), fps_shown: r1(median(m.map(r => r.fps_median * shownTimes(r)))),
+      fps_at_least: { 10: at(10), 15: at(15), 20: at(20), 30: at(30) },
+      // The PCs that played with frame generation: their game's FPS and the frames their screen showed.
+      ...(fg => fg.length >= 3 ? { fg_pcs: fg.length, fg_base: r1(median(fg.map(r => r.fps_median))), fg_shown: r1(median(fg.map(r => r.fps_median * shownTimes(r)))) } : {})(m.filter(r => shownTimes(r) > 1)),
       cpu_ms: ms('fps_cpu_ms'), gpu_ms: ms('fps_gpu_ms') };
   };
+  // Measured with a recent launcher (0.3.50 and later): older ones' figures were of engines since sped up.
+  const version = v => String(v || '0').split('.').map(Number).reduce((s, x) => s * 1000 + (x || 0), 0);
+  const recent = list => list.filter(r => version(r.fps_version) >= version('0.3.50'));
   // A card's series: "RTX 40", "GTX 16", "Radeon RX 7000"...
   const series = r => {
     const g = r.gpu || '';
@@ -109,6 +122,12 @@ async function stats(env) {
     if (m) return `Radeon RX ${m[1]}000`;
     return r.gpu_vendor || 'other';
   };
+  // Resizable BAR given to the game (the launcher's D3D12 probe): FPS of the PCs that have it apart from those that
+  // do not, as the averages of all mixed them (a card's figure fell with every PC without it).
+  const rebarOn = list => list.filter(r => r.rebar_d3d12 === true);
+  const rebarOff = list => list.filter(r => r.rebar_d3d12 === false);
+  const byRebar = list => { const on = fps(rebarOn(list)), off = fps(rebarOff(list));
+    return { fps_rebar_on: on.fps_median, fps_rebar_on_pcs: on.fps_pcs, fps_rebar_off: off.fps_median, fps_rebar_off_pcs: off.fps_pcs }; };
   const month = Date.now() - 30 * 86400000;
   return {
     updated: new Date().toISOString(),
@@ -124,13 +143,17 @@ async function stats(env) {
       vram_8_gb_or_less: share(r => r.vram_mb <= 8 * 1024),
     },
     gpu_vendors: top(r => r.gpu_vendor),
-    gpus: top(r => r.gpu, list => ({ vram_gb: Math.round(mean(list, 'vram_mb') / 1024), rebar_percent: Math.round(list.filter(r => r.rebar_d3d12 === true).length / list.length * 100), ...fps(list) })),
+    gpus: top(r => r.gpu, list => ({ vram_gb: Math.round(mean(list, 'vram_mb') / 1024), rebar_percent: Math.round(list.filter(r => r.rebar_d3d12 === true).length / list.length * 100), ...fps(list), ...byRebar(list) })),
     fps: fps(rows),
+    fps_recent: fps(recent(rows)),
+    // The headline: Resizable BAR given to the game and a recent launcher (what the game runs at when set up right).
+    fps_main: fps(recent(rebarOn(rows))),
+    fps_rebar: { on: fps(rebarOn(rows)), off: fps(rebarOff(rows)) },
     fps_presets: top(r => measured([r]).length ? r.fps_preset : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
     cpus: top(r => r.cpu, list => ({ threads: mean(list, 'cpu_threads'), ...fps(list) })),
     // FPS by card series, by the frame generation played with, and by CPU thread count (PCs that measured a game).
-    fps_series: top(r => measured([r]).length ? series(r) : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
-    fps_framegen: top(r => measured([r]).length ? (r.fps_framegen || null) : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
+    fps_series: top(r => measured([r]).length ? series(r) : null, list => ({ ...fps(list), ...byRebar(list) })).filter(g => g.name !== 'unknown' && g.name !== 'other'),
+    fps_framegen: top(r => measured([r]).length ? (r.fps_framegen || null) : null, list => ({ ...fps(list), ...byRebar(list) })).filter(g => g.name !== 'unknown' && g.name !== 'other'),
     fps_threads: top(r => measured([r]).length ? `${r.cpu_threads} threads` : null, fps).filter(g => g.name !== 'unknown' && g.name !== 'other'),
     ram_gb: top(r => String(r.ram_gb)),
     windows: top(r => { const m = (r.os || '').match(/Windows (10|11)/); return m ? 'Windows ' + m[1] : 'other'; }),

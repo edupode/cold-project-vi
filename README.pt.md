@@ -184,6 +184,8 @@ e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC empres
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
 
+**0.3.57:** cada modo em duas versões (1 o máximo de FPS, 2 mais suave); Ajustes avançados com qualquer qualidade, um deslizador de pessoas e trânsito e os interruptores do motor explicados; uma biblioteca de saves; o F8 como sempre, agora do [Xbox Game Trainer](https://github.com/edupode/Xbox-game-trainer); menos pessoas e carros nos modos leves; dois crashes corrigidos.
+
 **0.3.56:** o SPAWN VEHICLE do F8 já não pendura o jogo (o modelo é carregado primeiro); armar todos, motim e todos contra ti no CHAOS (em teste).
 
 **0.3.55:** o GIVE ALL WEAPONS do F8 já não fecha o jogo (uma arma de cada vez, só armas a sério).

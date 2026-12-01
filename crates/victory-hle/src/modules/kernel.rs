@@ -225,6 +225,29 @@ pub extern "system" fn OutputDebugStringA(text: *const u8) {
     }
 }
 
+/// The user's locale as the title asks it, which picks the game's language: `VICTORY_LANGUAGE` (a
+/// locale name, such as `pt-BR` for Brazilian Portuguese), else the PC's. A PC in a locale the game has
+/// no language for (pt-PT) got another one (the saves' names came in German).
+pub extern "system" fn GetUserDefaultLocaleName(out: *mut u16, len: i32) -> i32 {
+    static ASKED: std::sync::OnceLock<Option<Vec<u16>>> = std::sync::OnceLock::new();
+    let asked = ASKED.get_or_init(|| {
+        let name = std::env::var("VICTORY_LANGUAGE").ok()?.trim().to_owned();
+        let ok = (2..=20).contains(&name.len()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+        tracing::info!(%name, ok, "the title's locale (VICTORY_LANGUAGE)");
+        ok.then(|| name.encode_utf16().chain([0]).collect())
+    });
+    match asked {
+        Some(name) if !out.is_null() && len >= name.len() as i32 => {
+            // SAFETY: the title's buffer holds `len` UTF-16 units, at least the name's.
+            unsafe { std::ptr::copy_nonoverlapping(name.as_ptr(), out, name.len()) };
+            name.len() as i32
+        }
+        Some(_) => 0,
+        // SAFETY: the title's own buffer and length, as it passed them.
+        None => unsafe { windows_sys::Win32::Globalization::GetUserDefaultLocaleName(out, len) },
+    }
+}
+
 /// See [`OutputDebugStringA`].
 pub extern "system" fn OutputDebugStringW(text: *const u16) {
     if !text.is_null() {
@@ -445,6 +468,7 @@ pub(crate) fn module() -> HleModule {
             "api-ms-win-core-debug-*",
             "api-ms-win-core-errorhandling-*",
             "api-ms-win-crt-runtime-*",
+            "api-ms-win-core-localization-*",
         ],
         exports: vec![
             hle_export!(__p___argc),
@@ -462,6 +486,7 @@ pub(crate) fn module() -> HleModule {
             hle_export!(DisableThreadLibraryCalls),
             hle_export!(OutputDebugStringA),
             hle_export!(OutputDebugStringW),
+            hle_export!(GetUserDefaultLocaleName),
             hle_export!(exit),
             hle_export!(abort),
             hle_export!(terminate),

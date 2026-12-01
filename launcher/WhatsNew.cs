@@ -19,6 +19,14 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.57",
+            "  •  Every mode in two versions on the Play page: 1 the most FPS, 2 smoother (fewer, shorter stutters).",
+            "  •  Advanced Tweaks: any quality, people and traffic as a slider, the engine's switches explained.",
+            "  •  Save library (Hardware & ID): many saves, pick which are in the game and which one plays next.",
+            "  •  F8 as always, now from Xbox Game Trainer (by edupode), which also works on other VIctory builds.",
+            "  •  Output resolutions: 1080p, 1440p, 2K, 4K and 8K (experimental).",
+            "  •  Fewer people and cars on lighter modes (more FPS); fixes for two crashes; frame generation stays off.",
+            "",
             "IN 0.3.56",
             "  •  F8 SPAWN VEHICLE no longer freezes the game: the model is loaded first.",
             "  •  CHAOS (being tested): arm everyone, riot, everyone attacks you.",
@@ -268,6 +276,14 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.57",
+            "  •  Cada modo em duas versoes na pagina Jogar: 1 o maximo de FPS, 2 mais suave (menos engasgos, mais curtos).",
+            "  •  Ajustes avancados: qualquer qualidade, pessoas e transito num deslizador, os interruptores do motor explicados.",
+            "  •  Biblioteca de saves (Hardware e ID): muitos saves, escolhe quais estao no jogo e qual joga a seguir.",
+            "  •  O F8 como sempre, agora do Xbox Game Trainer (do edupode), que tambem funciona noutras builds VIctory.",
+            "  •  Resolucoes de saida: 1080p, 1440p, 2K, 4K e 8K (experimental).",
+            "  •  Menos pessoas e carros nos modos mais leves (mais FPS); dois crashes corrigidos; a frame generation fica desligada.",
+            "",
             "NA 0.3.56",
             "  •  F8 SPAWN VEHICLE ja nao pendura o jogo: o modelo e carregado primeiro.",
             "  •  CHAOS (em teste): armar todos, motim, todos contra ti.",
@@ -517,6 +533,14 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.57",
+            "  •  Chaque mode en deux versions sur la page Jouer : 1 le plus d'IPS, 2 plus fluide (moins de saccades, plus courtes).",
+            "  •  Réglages avancés : toute qualité, gens et circulation en curseur, les interrupteurs du moteur expliqués.",
+            "  •  Bibliothèque de sauvegardes (Matériel et ID) : plusieurs sauvegardes, choisis lesquelles sont dans le jeu et laquelle joue ensuite.",
+            "  •  F8 comme toujours, maintenant par Xbox Game Trainer (d'edupode), qui marche aussi sur d'autres builds VIctory.",
+            "  •  Résolutions de sortie : 1080p, 1440p, 2K, 4K et 8K (expérimental).",
+            "  •  Moins de gens et de voitures sur les modes légers (plus d'IPS) ; deux plantages corrigés ; la génération d'images reste désactivée.",
+            "",
             "DANS LA 0.3.56",
             "  •  F8 SPAWN VEHICLE ne bloque plus le jeu : le modèle est chargé d'abord.",
             "  •  CHAOS (en test) : armer tout le monde, émeute, tous contre toi.",
