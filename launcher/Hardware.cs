@@ -280,6 +280,8 @@ namespace VIctoryLauncher
             ManualChoice();
             WriteSetting("fg_engine", key);
             if (viX != null) WriteSetting("fg_vi_x", viX);
+            // (F1's saved frame generation goes: the next game starts with this choice, and F1 shows it.)
+            DropMenuFrameGen();
             rtxFrameGen = canSmooth && (key == "auto" || key == "smooth");
             UpdateFgCard();
             UpdateBanner(); Refresh2();

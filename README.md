@@ -206,6 +206,8 @@ fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card,
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
 
+**0.3.57:** every mode in two versions (1 the most FPS, 2 smoother); Advanced Tweaks with any quality, a people-and-traffic slider and the engine's switches explained; a save library; F8 as always, now from [Xbox Game Trainer](https://github.com/edupode/Xbox-game-trainer); fewer people and cars on lighter modes; two crashes fixed.
+
 **0.3.56:** F8's SPAWN VEHICLE no longer freezes the game (the model is loaded first); arm everyone, riot and everyone attacks you in CHAOS (being tested).
 
 **0.3.55:** F8's GIVE ALL WEAPONS no longer closes the game (one weapon at a time, only real weapons).

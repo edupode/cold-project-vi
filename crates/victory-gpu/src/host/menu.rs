@@ -256,11 +256,12 @@ fn by_launcher() -> bool {
 /// launcher keeps it), else the launcher's engine decides. Locked all together, changes made in
 /// F1 were refused while the start notice said "F1 MENU: 2X-6X", and players thought nothing
 /// saved (28/11/2026).
+///
+/// From 0.3.57 frame generation and its type are the player's here too: what F1 saves, the launcher takes
+/// into its own Play page (on, off, which one), and what the Play page picks it shows here, so both keep
+/// the same choice. Only MFG Unlocker stays the launcher's.
 fn locked(item: &Item) -> bool {
-    by_launcher()
-        && (item.var == "VICTORY_MENU_FG_TYPE"
-            || item.var == MFG
-            || item.var == "VICTORY_MENU_FRAMEGEN" && !crate::streamline::framegen_live())
+    by_launcher() && item.var == MFG
 }
 
 /// A line that does not apply to this start: the launcher always plays the Series S profile.
@@ -664,6 +665,7 @@ fn shown_value(item: &Item, value: &str) -> String {
         None if item.var == "VICTORY_MENU_FG_TYPE" => match value {
             "smooth" => "NVIDIA SMOOTH MOTION (DRIVER)".to_owned(),
             "nvsmooth30" => "NVSMOOTH30 (DRIVER)".to_owned(),
+            "afmf" => "AMD FLUID MOTION (DRIVER)".to_owned(),
             "vi" => "VI 2X".to_owned(),
             "off" => "OFF".to_owned(),
             other => other.to_ascii_uppercase(),

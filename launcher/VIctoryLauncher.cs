@@ -861,15 +861,18 @@ namespace VIctoryLauncher
             outputBox = new Dropdown { Location = new Point(X + W - 220, y - 3), Width = 220 };
             outputBox.Items.AddRange(new object[] {
                 L("Output 1080p (Full HD)", "Saida 1080p (Full HD)"),
-                L("Output 1440p (2K)", "Saida 1440p (2K)"),
+                L("Output 1440p (QHD)", "Saida 1440p (QHD)"),
                 L("Output 2160p (4K)", "Saida 2160p (4K)"),
                 L("World at 720p (lighter)", "Mundo a 720p (mais leve)"),
+                // (Added after the first four, whose places launcher.ini keeps: 4 is 2K, 5 is 8K.)
+                L("Output 2K (2048x1152)", "Saida 2K (2048x1152)"),
+                L("Output 4320p (8K, experimental)", "Saida 4320p (8K, experimental)"),
             });
             outputBox.SelectedIndex = 0;
             outputBox.SelectedIndexChanged += (s, e) => { SaveSettings(); Refresh2(); };
             new ToolTip { AutoPopDelay = 20000 }.SetToolTip(outputBox, L(
-                "The resolution the game draws its picture for; the preset's scale applies on top (Beefy PC mode at 4K draws 2560x1440 and upscales). Higher output: a sharper picture, more video memory for the screen's images (about +0.5 GB at 2K, +1.5 GB at 4K) and more work for the card; the CPU stays the limit on strong cards. 2K and 4K are new: tell us on Discord how they run.",
-                "A resolucao para a qual o jogo desenha a imagem; a escala do preset aplica-se por cima (o Beefy PC mode em 4K desenha 2560x1440 e amplia). Saida maior: imagem mais nitida, mais VRAM para as imagens do ecra (cerca de +0,5 GB em 2K, +1,5 GB em 4K) e mais trabalho para a placa; em placas fortes o limite continua a ser o processador. 2K e 4K sao novos: conta-nos no Discord como correm."));
+                "The resolution the game draws its picture for; the preset's scale applies on top (Beefy PC mode at 4K draws 2560x1440 and upscales). Higher output: a sharper picture, more video memory for the screen's images (about +0.5 GB at 1440p and 2K, +1.5 GB at 4K, +6 GB at 8K) and more work for the card; the CPU stays the limit on strong cards. 8K is experimental: a 16 GB card or more, and the preset's scale on top (Beefy PC mode at 8K draws 5120x2880). Tell us on Discord how they run.",
+                "A resolucao para a qual o jogo desenha a imagem; a escala do preset aplica-se por cima (o Beefy PC mode em 4K desenha 2560x1440 e amplia). Saida maior: imagem mais nitida, mais VRAM para as imagens do ecra (cerca de +0,5 GB em 1440p e 2K, +1,5 GB em 4K, +6 GB em 8K) e mais trabalho para a placa; em placas fortes o limite continua a ser o processador. O 8K e experimental: uma placa de 16 GB ou mais, e a escala do preset por cima (o Beefy PC mode em 8K desenha 5120x2880). Conta-nos no Discord como correm."));
             page.Controls.Add(outputBox);
             y += 42;
             for (int i = 0; i < CardOrder.Length; i++)
@@ -934,7 +937,7 @@ namespace VIctoryLauncher
             smoothBox = T(FgTitle(), FrameGenLine(), 0, 3, true);
             // The player's own on/off is kept (fg_user): the automatic settings, Recommended and the next opening
             // used to turn it back on ("it's always on no matter what I choose", Discord, 30/11/2026).
-            smoothBox.Click += (s, e) => { WriteSetting("fg_user", smoothBox.Checked ? "1" : "0"); SaveSettings(); };
+            smoothBox.Click += (s, e) => { WriteSetting("fg_user", smoothBox.Checked ? "1" : "0"); DropMenuFrameGen(); SaveSettings(); };
             reserveBox = T(L("◇ Keep the most video memory", "◇ Guardar o maximo de VRAM"), L("Windows reserves video memory for the game", "O Windows reserva VRAM para o jogo"), 1, 0, true);
             cpuBox = T(L("★ More CPU cores", "★ Mais nucleos do processador"), L("Half the cores copy the game's memory (+1 FPS)", "Metade dos nucleos copia a memoria do jogo (+1 FPS)"), 1, 1, true);
             warmBox = T(L("◇ Load pipelines before the game", "◇ Carregar pipelines antes do jogo"), L("No stutter the first time you see a place", "Sem engasgos a primeira vez que ves um sitio"), 1, 2, true);
@@ -1917,7 +1920,14 @@ namespace VIctoryLauncher
         ComboBox outputBox;
 
         // The output size picked: 1080p, 1440p, 2160p or 720p (launcher.ini keeps the box's index: 3 is 720p).
-        int OutputHeight { get { return outputBox == null ? 1080 : outputBox.SelectedIndex == 3 ? 720 : outputBox.SelectedIndex == 2 ? 2160 : outputBox.SelectedIndex == 1 ? 1440 : 1080; } }
+        int OutputHeight
+        {
+            get
+            {
+                if (outputBox == null) return 1080;
+                switch (outputBox.SelectedIndex) { case 1: return 1440; case 2: return 2160; case 3: return 720; case 4: return 1152; case 5: return 4320; default: return 1080; }
+            }
+        }
         int OutputWidth { get { return OutputHeight * 16 / 9; } }
 
         // The size the console reports to the game. Never 720p: the game stops on a 1280x720 display mode with its
@@ -2380,7 +2390,7 @@ namespace VIctoryLauncher
                 // A GTX's automatic one is 4X (F1's FRAME GENERATION still sets 2X-4X over it).
                 if (AutoViFg) { set("VICTORY_VI_FRAMEGEN_X", "4"); set("VICTORY_MENU_FRAMEGEN", "4"); set("VICTORY_MENU_FG_TYPE", "vi"); }
                 // The multiplier chosen on Play (VIctory 2X-4X); F1's FRAME GENERATION still changes it in game.
-                else if (FgChoice == "vi" && ViX > 2) { var x = ViX.ToString(); set("VICTORY_VI_FRAMEGEN_X", x); set("VICTORY_MENU_FRAMEGEN", x); set("VICTORY_MENU_FG_TYPE", "vi"); }
+                else if (FgChoice == "vi" || FgChoice == "auto") { var x = (FgChoice == "vi" ? ViX : 2).ToString(); set("VICTORY_VI_FRAMEGEN_X", x); set("VICTORY_MENU_FRAMEGEN", x); set("VICTORY_MENU_FG_TYPE", "vi"); }
             }
             // Advanced Tweaks: the player's values over the preset they start from (Custom.cs).
             if (m.Custom) ApplyCustom(e);
@@ -2421,6 +2431,14 @@ namespace VIctoryLauncher
             set("VICTORY_PANEL_FRAMEGEN", !smoothBox.Checked ? "OFF" : rtxFrameGen ? "SMOOTH MOTION" : NvSmoothHere ? "NVSMOOTH30"
                 : e.ContainsKey("VICTORY_FRAMEGEN") ? "DLSS FG" : e.ContainsKey("VICTORY_FSR_FRAMEGEN") ? "FSR 3" : OwnFrameGen ? (AutoViFg ? "VI 4X" : "VI " + (FgChoice == "vi" ? ViX : 2) + "X") : "OFF");
             lastFrameGen = e["VICTORY_PANEL_FRAMEGEN"];
+            // Frame generation outside the emulator (the driver's) as F1 shows it: on, of that type. F1's OFF or another
+            // type there comes back to the Play page (AdoptMenuFrameGen); the type keeps F1 from starting the
+            // emulator's own on top of it (MenuChoices).
+            if (smoothBox.Checked && !e.ContainsKey("VICTORY_VI_FRAMEGEN") && !e.ContainsKey("VICTORY_FRAMEGEN") && !e.ContainsKey("VICTORY_FSR_FRAMEGEN"))
+            {
+                var driver = rtxFrameGen ? "smooth" : NvSmoothHere ? "nvsmooth30" : AfmfHere ? "afmf" : null;
+                if (driver != null) { set("VICTORY_MENU_FRAMEGEN", "2"); set("VICTORY_MENU_FG_TYPE", driver); }
+            }
             // The game ends with this code to be started again by the launcher (crates\victory-gpu\src\host\menu.rs,
             // restart); the first start of a new victory.exe plays 10 seconds (as VIctory-NVIDIA has it since c1cbdc9) and asks for it (it would stay near 14 FPS).
             set("VICTORY_RESTART_EXIT", RestartExitCode.ToString());
@@ -2484,6 +2502,7 @@ namespace VIctoryLauncher
                     applied.Add(k + "=" + v);
                     keys.Add(k);
                 }
+                AdoptMenuFrameGen(e, menu);
                 MenuChoices(e, menu, applied, overrides, keys);
                 // F1's RAY TRACING: the title's ray-traced passes need their pipelines, which the launcher skips
                 // (scripts/rt_off_hashes.txt) and whose rays it makes miss (VICTORY_BVH_MISS); with the builder on
@@ -2504,6 +2523,59 @@ namespace VIctoryLauncher
                     if (overrides.Count > 0)
                         Log(L("F1 changes over the launcher's choices (F1 wins; RESET ALL in F1 gives them back): ", "O F1 muda escolhas do launcher (o F1 ganha; RESET ALL no F1 repoe-as): ", "F1 change des choix du lanceur (F1 l'emporte ; RESET ALL dans F1 les rend) : ") + string.Join("; ", overrides.ToArray()));
                 }
+            }
+            catch (Exception) { }
+        }
+
+        // F1's frame generation, when the player changed it there (it differs from what the launcher started the game
+        // with): taken into the launcher's own settings, so the Play page shows it and both keep the same choice.
+        // OFF turns it off; a type picks that engine (VIctory with its multiplier, DLSS, FSR 3, or Automatic).
+        void AdoptMenuFrameGen(Dictionary<string, string> e, Dictionary<string, string> menu)
+        {
+            string mf, mt, ef, et;
+            if (!menu.TryGetValue("VICTORY_MENU_FRAMEGEN", out mf)) return;
+            menu.TryGetValue("VICTORY_MENU_FG_TYPE", out mt);
+            e.TryGetValue("VICTORY_MENU_FRAMEGEN", out ef);
+            e.TryGetValue("VICTORY_MENU_FG_TYPE", out et);
+            if (mf == ef && (mt == null || mt == et)) return;
+            int x;
+            if (!int.TryParse(mf, out x)) return;
+            bool on = x >= 2;
+            string engine = null, vix = null;
+            bool driver = mt == "smooth" || mt == "nvsmooth30" || mt == "afmf";
+            if (on && !driver)
+            {
+                if (mt == "vi" || x > 6) { engine = "vi"; vix = Math.Min(x, 4).ToString(); }
+                else if (mt == "dlss") engine = "dlss";
+                else if (mt == "fsr") engine = "fsr";
+                else if (mt == "auto") engine = "auto";
+            }
+            else if (on && driver) engine = mt;
+            WriteSetting("fg_user", on ? "1" : "0");
+            if (engine != null) WriteSetting("fg_engine", engine);
+            if (vix != null) WriteSetting("fg_vi_x", vix);
+            Action show = () => {
+                if (smoothBox != null && smoothBox.Checked != on) smoothBox.Checked = on;
+                rtxFrameGen = canSmooth && on && (FgChoice == "auto" || FgChoice == "smooth");
+                FillFgBox();
+                SaveSettings();
+                Log(L("Frame generation from the game's F1 menu: ", "Geracao de frames do menu F1 do jogo: ", "Génération d'images du menu F1 du jeu : ")
+                    + (on ? (engine ?? FgChoice) + (vix != null ? " " + vix + "X" : "") : L("off", "desligada", "désactivée")));
+            };
+            try { if (InvokeRequired) BeginInvoke(show); else show(); } catch (Exception) { }
+        }
+
+        // The launcher's frame generation changed on the Play page: F1's saved choice of it is dropped, so the next
+        // game starts with the launcher's, and F1 shows that one.
+        void DropMenuFrameGen()
+        {
+            try
+            {
+                var file = Path.Combine(VictoryHome, "victory-settings.txt");
+                if (!File.Exists(file)) return;
+                var lines = File.ReadAllLines(file);
+                var kept = lines.Where(l => { var t = l.Trim(); return !t.StartsWith("VICTORY_MENU_FRAMEGEN=") && !t.StartsWith("VICTORY_MENU_FG_TYPE="); }).ToArray();
+                if (kept.Length != lines.Length) File.WriteAllLines(file, kept);
             }
             catch (Exception) { }
         }
@@ -2544,6 +2616,8 @@ namespace VIctoryLauncher
             // 7X and more (past DLSS's 6X), or frame generation asked for without DLSS. In place of DLSS's and FSR's.
             string fgType;
             menu.TryGetValue("VICTORY_MENU_FG_TYPE", out fgType);
+            bool driverFg = fgType == "smooth" || fgType == "nvsmooth30" || fgType == "afmf";
+            if (driverFg) { menu.Remove("VICTORY_MENU_FRAMEGEN"); menu.Remove("VICTORY_MENU_FG_TYPE"); }
             if (menu.TryGetValue("VICTORY_MENU_FRAMEGEN", out v) && int.TryParse(v, out x) && x >= 2 && x <= 10
                 && (fgType == "vi" || x > 6 || !e.ContainsKey("VICTORY_DLSS")))
             {
@@ -3005,7 +3079,7 @@ namespace VIctoryLauncher
                         case "fights": fightsBox.Checked = v == "1"; break;
                         case "warm": warmBox.Checked = v == "1"; break;
                         case "cpu": cpuBox.Checked = v == "1"; break;
-                        case "output": { int o; if (outputBox != null && int.TryParse(v, out o) && o >= 0 && o <= 3) outputBox.SelectedIndex = o; } break;
+                        case "output": { int o; if (outputBox != null && int.TryParse(v, out o) && o >= 0 && o < outputBox.Items.Count) outputBox.SelectedIndex = o; } break;
                     }
                 }
             }
