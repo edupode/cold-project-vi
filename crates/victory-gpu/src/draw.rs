@@ -154,6 +154,10 @@ thread_local! {
     /// While a stage's tables are walked (`State::tables`): whether that
     /// stage's shader can store to buffers (`Translated::stores`).
     static STORES: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// What the command being prepared declared its shaders write (title
+    /// address, length), since its `State::bind`; `None`: more than
+    /// [`EXACT_MOST`], not known ([`note_write`]).
+    static PENDING_WRITES: std::cell::RefCell<Option<Vec<(u64, u64)>>> = const { std::cell::RefCell::new(Some(Vec::new())) };
     /// While `State::early_textures` runs the texture pass: the
     /// milliseconds and the bytes that run may take, in place of the
     /// pass's own per frame.
@@ -461,6 +465,58 @@ fn batches() -> u8 {
     })
 }
 
+/// `VICTORY_BATCH_TRUST=1` (off by default): a dispatch whose shaders
+/// declared no buffer writes ends no indirect batch ([`batches`]), and with
+/// `VICTORY_INDIRECT_BATCH=1` a command that declared what it writes ends it
+/// only where that holds arguments a later execution reads ([`exact`]).
+/// From jaxe (eikkapine, GPL-3.0), where it is on: ~890 batches a frame were
+/// ended by compute passes binding only texture views (their `stores` set by
+/// typed-buffer or undecoded code); the emulator copies back only declared
+/// writes as well. Its runs: 24.9 -> 25.8 fps, the slowest tenth 20.8 ->
+/// 24.0; with 1 MiB list scratch chunks (`VICTORY_SCRATCH_CHUNK_KB=1024`)
+/// 26.2 -> 29.6.
+fn trust() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_BATCH_TRUST").is_some_and(|v| v == "1"))
+}
+
+/// `VICTORY_BATCH_EXACT=1` (or with [`trust`]): an indirect batch is not
+/// ended by a command whose shaders store to buffers when that command
+/// declared what it writes and none of it holds the arguments a later
+/// execution of the batch reads; that execution opens a new batch instead.
+/// Ended as before when the writes are not known (none declared, more than
+/// [`EXACT_MOST`]). From jaxe as [`trust`].
+fn exact() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| trust() || std::env::var_os("VICTORY_BATCH_EXACT").is_some_and(|v| v == "1"))
+}
+
+/// Written ranges a batch remembers before it is ended anyway.
+const EXACT_MOST: usize = 64;
+
+/// The command being prepared declared that its shaders write `len` bytes at
+/// title address `at` (`crate::shadow::Shadow::gpu_writes`).
+pub(crate) fn note_write(at: u64, len: u64) {
+    if !exact() {
+        return;
+    }
+    PENDING_WRITES.with_borrow_mut(|w| {
+        if let Some(v) = w {
+            if v.len() < EXACT_MOST {
+                v.push((at, len));
+            } else {
+                *w = None;
+            }
+        }
+    });
+}
+
+/// What the command recorded last declared it writes (`None`: unknown), and
+/// a fresh start for the next.
+fn take_writes() -> Option<Vec<(u64, u64)>> {
+    PENDING_WRITES.with_borrow_mut(|w| w.replace(Vec::new()))
+}
+
 /// The records clamped by the pass opened last ([`batches`]).
 struct Batch {
     table: crate::indirect::batch::Table,
@@ -468,6 +524,9 @@ struct Batch {
     /// Dispatches since, which may have written arguments
     /// (`VICTORY_INDIRECT_BATCH=2`).
     wrote: bool,
+    /// What commands since declared they write ([`exact`]): an execution
+    /// whose arguments are there opens a new batch.
+    written: Vec<(u64, u64)>,
 }
 
 /// The host copies arguments were read from last: what a batch opens with,
@@ -1879,6 +1938,9 @@ impl State {
     /// False if the draw or dispatch must not run: a root SRV it reads
     /// could not be given a view.
     pub(crate) fn bind(&mut self, list: &HostList, p: &HostPipeline, compute: bool) -> bool {
+        if exact() {
+            take_writes();
+        }
         let l = &list.list;
         // Textures picked by index, before anything asks for them.
         self.early_textures(list, p, compute);
@@ -5225,8 +5287,16 @@ impl State {
     /// Shaders that can write buffers were recorded: arguments may be others
     /// from here on.
     fn buffers_written(&mut self) {
+        let writes = if exact() { take_writes() } else { None };
+        // A command that declared no buffer writes ends no batch ([`trust`]).
+        if trust() && writes.as_ref().is_some_and(Vec::is_empty) {
+            return;
+        }
         match &mut self.batch {
             Some(batch) if batches() == 2 => batch.wrote = true,
+            Some(batch) if exact() && writes.as_ref().is_some_and(|w| !w.is_empty() && batch.written.len() + w.len() <= EXACT_MOST) => {
+                batch.written.extend(writes.unwrap_or_default());
+            }
             batch => *batch = None,
         }
     }
@@ -5235,7 +5305,16 @@ impl State {
     /// if its shaders can store to buffers).
     fn drew(&mut self, p: Option<&HostPipeline>) {
         if p.is_none_or(|p| p.stages.iter().any(|stage| stage.translated().stores)) {
-            self.batch = None;
+            if exact() && batches() == 1 {
+                self.buffers_written();
+            } else {
+                if exact() {
+                    take_writes();
+                }
+                self.batch = None;
+            }
+        } else if exact() {
+            take_writes();
         }
     }
 
@@ -5276,6 +5355,11 @@ impl State {
             self.synced();
         }
         let (id, offset) = (args.id(), args.offset(arguments));
+        // Arguments a command since the batch opened declared it writes
+        // ([`exact`]): clamped anew in a batch of their own.
+        if self.batch.as_ref().is_some_and(|b| b.written.iter().any(|&(at, len)| at < arguments + 64 && arguments < at + len)) {
+            self.batch = None;
+        }
         if let Some(b) = &mut self.batch
             && let Some(at) = b.table.place(id, offset, kind)
         {
@@ -5288,7 +5372,7 @@ impl State {
         self.host_pipeline = 0;
         self.host_roots[1] = 0;
         let at = table.place(id, offset, kind)?;
-        self.batch = Some(Batch { table, scratch: scratch.clone(), wrote: false });
+        self.batch = Some(Batch { table, scratch: scratch.clone(), wrote: false, written: Vec::new() });
         Some((scratch, at, SLOT, true))
     }
 

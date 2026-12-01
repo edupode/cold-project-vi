@@ -3838,6 +3838,8 @@ impl Shadow {
     }
 
     pub(crate) fn gpu_writes(self: &Arc<Self>, list: &HostList, address: u64, len: u64) {
+        // What the command being recorded writes (`VICTORY_BATCH_TRUST`).
+        crate::draw::note_write(address, len);
         // In place the shaders write title memory itself: no snapshot, no
         // compare, nothing to copy back, and no wait on its account.
         // shortcut: another host copy of the same bytes (a title buffer

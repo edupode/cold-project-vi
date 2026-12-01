@@ -2321,7 +2321,20 @@ impl Drop for Scratch {
     }
 }
 
-const SCRATCH_CHUNK: u64 = 4 << 20;
+/// A list scratch chunk's size: 4 MiB, or `VICTORY_SCRATCH_CHUNK_KB`
+/// (256 to 4096). From jaxe (eikkapine, GPL-3.0): with more submissions in
+/// the air, shared memory grew until chunks went 4 -> 1 MiB, and then
+/// 26.2 -> 29.6 fps on its route (runs chunk1m-notrust / chunk1m-trust).
+fn scratch_chunk() -> u64 {
+    static N: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *N.get_or_init(|| {
+        std::env::var("VICTORY_SCRATCH_CHUNK_KB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|kb| (256..=4096).contains(kb))
+            .map_or(4 << 20, |kb| (kb << 10).next_multiple_of(64 << 10))
+    })
+}
 /// A list's first chunk when the chunks are shared ([`scratch_pool`]): most
 /// lists put a few constants or a rectangle's corners there, and every
 /// list that did took 4 MiB of the PC's memory for it.
@@ -2345,7 +2358,7 @@ fn scratch_pool() -> bool {
 }
 
 /// Whether a list's upload buffers (`HostList::upload`: title buffer copies, texture uploads
-/// and clears; and its scratch past [`SCRATCH_CHUNK`]) come from the scratch chunks lists give
+/// and clears; and its scratch past [`scratch_chunk`]) come from the scratch chunks lists give
 /// back ([`SPARE`]) instead of one made, zeroed by the system and freed per copy: a session of
 /// 12 minutes made 523,844 upload buffers (310 GB, some 700 a second) on 28/11/2026, with
 /// `CreateCommittedResource` each time. `VICTORY_UPLOAD_POOL=0`: one made per copy, as before.
@@ -8355,7 +8368,7 @@ impl HostList {
         let host = host()?;
         let mut s = self.scratch.lock().unwrap_or_else(|e| e.into_inner());
         let len = len.max(1).next_multiple_of(256);
-        if len > SCRATCH_CHUNK {
+        if len > scratch_chunk() {
             if let Some((buffer, data)) = self.pooled_upload(host, len) {
                 return Some((buffer, 0, data));
             }
@@ -8373,7 +8386,7 @@ impl HostList {
             let size = if scratch_pool() && s.chunks.is_empty() && len <= SCRATCH_FIRST {
                 SCRATCH_FIRST
             } else {
-                SCRATCH_CHUNK
+                scratch_chunk()
             };
             let chunk = take_chunk(host, size)?;
             s.chunks.push((chunk, size));
