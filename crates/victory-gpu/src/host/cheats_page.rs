@@ -103,6 +103,7 @@ enum T {
     Weather,
     NextWeather,
     Slow,
+    Density,
     ArmAll,
     Riot,
     AttackMe,
@@ -117,7 +118,7 @@ const SECTIONS: [(&str, &[T]); 6] = [
     ("WEAPONS", &[T::GiveAll, T::Weapon]),
     ("VEHICLES", &[T::Vehicle, T::Car, T::Repair, T::Flip, T::Boost, T::Toggle(2)]),
     ("TELEPORT", &[T::Waypoint, T::Ahead, T::SavePlace, T::Place]),
-    ("WORLD", &[T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
+    ("WORLD", &[T::Density, T::Hour, T::Toggle(1), T::Weather, T::NextWeather, T::Slow]),
     ("CHAOS", &[T::ArmAll, T::Riot, T::AttackMe, T::LaunchCars, T::LaunchPeople, T::Clear]),
 ];
 
@@ -275,6 +276,9 @@ impl Page {
                     let h = more::hour().unwrap_or(12);
                     self.ask(Ask::Hour(if vk == VK_RIGHT { (h + 1) % 24 } else { (h + 23) % 24 }));
                 }
+                Row::Trainer(T::Density) => {
+                    more::step_density(if vk == VK_RIGHT { 1 } else { -1 });
+                }
                 Row::Trainer(T::Slow) => {
                     more::step_slow(if vk == VK_RIGHT { 1 } else { -1 });
                     self.note = format!(" GAME SPEED {:.2}X", more::slow());
@@ -409,6 +413,9 @@ impl Page {
                 // The first is the weather changing by itself; then the game's types.
                 let w = if self.weather == 0 { None } else { more::weathers().get(self.weather - 1).map(|w| w.0) };
                 self.ask(Ask::Weather(w));
+            }
+            Row::Trainer(T::Density) => {
+                more::step_density(1);
             }
             Row::Trainer(T::Slow) => {
                 more::step_slow(1);
@@ -610,6 +617,7 @@ impl Page {
                 ("WEATHER", format!("< {name} >  ENTER{}", held.map_or(String::new(), |h| format!("  (HELD: {h})"))))
             }
             T::NextWeather => ("NEXT WEATHER (GAME CHEAT)", "ENTER".to_owned()),
+            T::Density => ("PEOPLE AND TRAFFIC (MORE FPS WHEN LOWER)", if more::density_available() { format!("< {:.0}% >", more::density() * 100.0) } else { off() }),
             T::Slow => ("GAME SPEED (SLOW MOTION)", if more::slow_available() { format!("< {:.2}X >", more::slow()) } else { off() }),
             T::ArmAll => ("ARM EVERYONE AROUND", enter(Ask::ArmEveryone)),
             T::Riot => ("RIOT: EVERYONE FIGHTS", enter(Ask::Riot)),

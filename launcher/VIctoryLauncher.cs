@@ -182,6 +182,17 @@ namespace VIctoryLauncher
         // The order the preset cards show the modes in (modes keep their numbers in launcher.ini).
         static readonly int[] CardOrder = { 0, 1, 2, 5, 3, 4, 6 };
         const int ModeUltraLow = 5, ModeCustom = 6;
+        // People and traffic around (VICTORY_DENSITY, %): the processor is what holds the frame rate, and fewer ambient
+        // people and cars are less of its work (missions' and story people are not ambient). Recommended 70, Beefy and
+        // the sharp ones 100; -1: the player's own (Custom).
+        static int ModeDensity(int k) { return k == ModeUltraLow ? 30 : k == 1 || k == 2 ? 60 : k == ModeCustom ? -1 : 100; }
+        int DensityNow()
+        {
+            int d;
+            if (int.TryParse(ReadSetting("density"), out d) && d >= 0 && d <= 100) return d;
+            var m = ModeDensity(modeIndex < 0 ? 0 : modeIndex);
+            return m < 0 ? 100 : m;
+        }
         // The weak presets' game quality settings (Custom.cs, GameQuality): shadows 1280 px ("1"), the detail
         // distance 0.35 of the game's range and fewer small objects far away (2.0) on Ultra Low; shadows only on
         // Modest PC.
@@ -773,7 +784,7 @@ namespace VIctoryLauncher
                 // Seven presets and six 12 px gaps fill exactly W (the last one reaches the right edge).
                 int cl = (int)Math.Round(i * (W + 12) / 7.0), cr = (int)Math.Round((i + 1) * (W + 12) / 7.0) - 12;
                 var c = new ModeCard { Title = modes[k].Name, Tag2 = modes[k].Tag, Line = modes[k].Short, Location = new Point(X + cl, y), Size = new Size(cr - cl, 78), Tag = k };
-                c.Click += (s, e) => { ManualChoice(); SelectMode(k); if (k == ModeCustom) Show(PageCustom); };
+                c.Click += (s, e) => { ManualChoice(); SelectMode(k); if (ModeDensity(k) >= 0) WriteSetting("density", ModeDensity(k).ToString()); if (k == ModeCustom) Show(PageCustom); };
                 cards.Add(c);
                 page.Controls.Add(c);
             }
@@ -813,6 +824,9 @@ namespace VIctoryLauncher
             fps60Box = T(L("★ Unlock 60 FPS Clock", "★ Desbloquear relogio de 60 FPS"), L("Decoupled simulation tick (no 30 FPS cap)", "Tick de simulacao separado (sem limite de 30 FPS)"), 0, 1, true);
             panelBox = T(L("★ Diagnostics Overlay (F3)", "★ Overlay de diagnostico (F3)"), L("FPS, frame time, VRAM & RAM", "FPS, tempo de frame, VRAM e RAM"), 0, 2, true);
             smoothBox = T(FgTitle(), FrameGenLine(), 0, 3, true);
+            // The player's own on/off is kept (fg_user): the automatic settings, Recommended and the next opening
+            // used to turn it back on ("it's always on no matter what I choose", Discord, 30/11/2026).
+            smoothBox.Click += (s, e) => { WriteSetting("fg_user", smoothBox.Checked ? "1" : "0"); SaveSettings(); };
             reserveBox = T(L("◇ Keep the most video memory", "◇ Guardar o maximo de VRAM"), L("Windows reserves video memory for the game", "O Windows reserva VRAM para o jogo"), 1, 0, true);
             cpuBox = T(L("★ More CPU cores", "★ Mais nucleos do processador"), L("Half the cores copy the game's memory (+1 FPS)", "Metade dos nucleos copia a memoria do jogo (+1 FPS)"), 1, 1, true);
             warmBox = T(L("◇ Load pipelines before the game", "◇ Carregar pipelines antes do jogo"), L("No stutter the first time you see a place", "Sem engasgos a primeira vez que ves um sitio"), 1, 2, true);
@@ -922,8 +936,9 @@ namespace VIctoryLauncher
         void Recommended(bool say = true)
         {
             SelectMode(0);
+            WriteSetting("density", "70");
             panelBox.Checked = true; borderlessBox.Checked = true; fps60Box.Checked = true; reserveBox.Checked = true;
-            smoothBox.Checked = rtxFrameGen;
+            smoothBox.Checked = FgWanted(rtxFrameGen);
             fightsBox.Checked = !integratedOnly && vramGb >= 11; cpuBox.Checked = true; qualityBox.Checked = false; facesBox.Checked = false; loadingBox.Checked = false; lighterBox.Checked = false; warmBox.Checked = true;
             if (say) Log(L("Recommended setup (= the TUDO + lutas shortcut): Beefy PC mode 720p, overlay, borderless, 60 FPS clock, 2 GB of buffers for crowds, video memory reserve" + (rtxFrameGen ? ", Smooth Motion." : "."),
                   "Configuracao recomendada (= atalho TUDO + lutas): Beefy PC mode 720p, overlay, sem bordas, relogio de 60 FPS, 2 GB de buffers para multidoes, reserva de VRAM" + (rtxFrameGen ? ", Smooth Motion." : "."),
@@ -938,6 +953,8 @@ namespace VIctoryLauncher
         // themselves). A preset, an option or a frame generation the player picks turns it off; "Automatic for this
         // PC" turns it on again.
         bool AutoOn { get { return ReadSetting("auto") != "0"; } }
+        // Frame generation as the player last set it with the card's own switch, else what the launcher picks.
+        bool FgWanted(bool picked) { var u = ReadSetting("fg_user"); return u == "1" ? FrameGenAvailable : u == "0" ? false : picked; }
 
         void ManualChoice()
         {
@@ -1006,6 +1023,7 @@ namespace VIctoryLauncher
             // the game waits on; one near it (60 and up) gets Recommended as it is, the setup that ran best there.
             lighterBox.Checked = pcTest != null && pcTest.Score < 60;
             SelectMode(pick ? BestMode() : keep);
+            if (pick) WriteSetting("density", modeIndex == 0 ? "70" : Math.Max(0, ModeDensity(modeIndex)).ToString());
             WriteSetting("auto_hw", hw);
             if (FgChoice != "auto") { WriteSetting("fg_engine", "auto"); rtxFrameGen = canSmooth; FillFgBox(); }
             // Only the frame generation the reports bear out goes on by itself: NVIDIA Smooth Motion on an RTX 40/50, and
@@ -1013,7 +1031,7 @@ namespace VIctoryLauncher
             // ended more games (Radeon: 7.7 removed cards an hour of play against 1.8 without it, 29/11/2026).
             // (A GTX's VIctory 4X is its automatic choice but stays off until turned on: on GTX cards VIctory frame generation
             // ended 4.9 games an hour of play against 0.99 without, 29/11/2026.)
-            smoothBox.Checked = (rtxFrameGen || AutoDlssFg) && !integratedOnly;
+            smoothBox.Checked = FgWanted((rtxFrameGen || AutoDlssFg) && !integratedOnly);
             UpdateFgCard();
             SaveSettings();
             UpdateBanner(); Refresh2();
@@ -1978,9 +1996,10 @@ namespace VIctoryLauncher
                 WriteSetting("igpu_defaults", "1");
             }
             // VIctory's own frame generation is experimental: off until the player turns it on.
-            else if (OwnFrameGen && ReadSetting("smooth") == null) smoothBox.Checked = false;
+            else if (OwnFrameGen && ReadSetting("smooth") == null) smoothBox.Checked = FgWanted(false);
             // AMD Fluid Motion Frames changes the driver for every game: off until the player turns it on.
-            else if (AfmfHere && ReadSetting("smooth") == null) smoothBox.Checked = false;
+            else if (AfmfHere && ReadSetting("smooth") == null) smoothBox.Checked = FgWanted(false);
+            else smoothBox.Checked = FgWanted(smoothBox.Checked);
             if (modeIndex < 0)
                 SelectMode(integratedOnly || (ramGb > 0 && ramGb <= 16.5) || (vramGb > 0 && vramGb <= 6.5) ? ModeUltraLow
                     : (vramGb > 0 && vramGb < 10) || (ramGb > 0 && ramGb < 24) ? 2 : 0);
@@ -2234,6 +2253,7 @@ namespace VIctoryLauncher
             // memory (6.9 of 7.0 GB, 7 GB spilled to RAM) and the game ran at 3 FPS (players, 27/11/2026).
             if (fightsBox.Checked && !m.Modest && !m.UltraLow && !integratedOnly && vramGb >= 11) set("VICTORY_CARD_BUFFERS_MB", "2048");
             if (panelBox.Checked) set("VICTORY_PANEL", "1");
+            { int d = DensityNow(); if (d < 100) set("VICTORY_DENSITY", (d / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
             // The game's language (a locale name, game_lang in launcher.ini; "pc": the PC's). On a Portuguese PC
             // Brazilian Portuguese: the game has no pt-PT, and with it took another language (saves came in German).
             {
@@ -2263,7 +2283,17 @@ namespace VIctoryLauncher
             }
             // DLSS Frame Generation or FSR 3 (Hardware.cs): over the preset's upscaler, so after its scale is known.
             VendorFrameGen(e);
-            set("VICTORY_VRAM_RESERVE", reserveBox.Checked ? "max" : "0");
+            // Cards of 8 GB or less: a reserve of three quarters of the card, not the most Windows allows, and at most
+            // 1 GB (768 MB on 6 GB cards) of the game's buffers on it. All 10 "card removed" stops (887a0005) in 200
+            // sessions of 0.3.50-0.3.56 were 4-8 GB cards with the reserve at its most: the driver had no room left for
+            // the command lists it records ("Not enough memory resources").
+            bool smallCard = vramGb > 0 && vramGb <= 8.5;
+            set("VICTORY_VRAM_RESERVE", !reserveBox.Checked ? "0" : smallCard ? ((int)(vramGb * 1024 * 0.75)).ToString() : "max");
+            if (smallCard)
+            {
+                string cb; int mb, cap = vramGb <= 6.5 ? 768 : 1024;
+                if (e.TryGetValue("VICTORY_CARD_BUFFERS_MB", out cb) && int.TryParse(cb, out mb) && mb > cap) set("VICTORY_CARD_BUFFERS_MB", cap.ToString());
+            }
             // The copy and refresh helpers by the PC's logical cores, for everyone: three quarters, at least 4 left to
             // the title's own threads, 2 to 24 (12 -> 8, 16 -> 12, 20 -> 15, 24 -> 18, 32 -> 24). Half of them, at most
             // 12, until 0.3.37: on the author's 24 (Ultra 9 275HX, Beefy PC mode, driving the boat) 18 in place of 12

@@ -356,7 +356,9 @@ namespace VIctoryLauncher
             if (rtxFrameGen)
             {
                 if (smoothBox.Checked && smoothState != "on") ApplySmooth(true, false);
-                else if (!smoothBox.Checked && smoothState == "on") ApplySmooth(false, false);
+                // Off: read the driver's own state (the saved one went stale when a game or the launcher closed early,
+                // and Smooth Motion stayed on in NVIDIA's profile with the box off).
+                else if (!smoothBox.Checked && (smoothState == "on" || SmoothMotion.Status() == "on")) ApplySmooth(false, false);
                 return;
             }
             if (!rtx30 || !File.Exists(NvSmoothDll) || VictoryExe == null) return;

@@ -77,3 +77,11 @@ debug = "line-tables-only"
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
+
+# What players get (release.yml): the diagnostics build optimised as one unit, with RUSTFLAGS
+# `-C target-cpu=x86-64-v3` there (AVX2, FMA, BMI: the game's own code needs them already). Another fork measured
+# fat LTO plus x86-64-v3 at 22.65 -> 23.70 fps with no source change. Minutes to build, so local builds stay diag.
+[profile.ship]
+inherits = "diag"
+lto = "fat"
+codegen-units = 1

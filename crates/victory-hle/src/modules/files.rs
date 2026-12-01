@@ -770,6 +770,12 @@ pub(crate) fn module() -> HleModule {
                 name: FIOPEN_WIDE,
                 address: fiopen_wide as *const () as usize,
             },
+            // `std::_Random_device`: newer Visual C++ runtimes no longer export it, and the title calling it
+            // stopped the game (0xc0000409, 10 of 200 players' sessions of 0.3.50-0.3.56).
+            HleExport {
+                name: "?_Random_device@std@@YAIXZ",
+                address: random_device as *const () as usize,
+            },
         ],
     }
 }
@@ -1027,4 +1033,24 @@ mod tests {
             .collect();
         assert_eq!(names, ["present.txt"]);
     }
+}
+
+/// `unsigned int std::_Random_device()`: 32 bits from the system's random number generator.
+extern "C" fn random_device() -> u32 {
+    let mut v = [0u8; 4];
+    // SAFETY: a 4-byte buffer of our own; a null algorithm handle with the system-preferred flag.
+    let status = unsafe {
+        windows_sys::Win32::Security::Cryptography::BCryptGenRandom(
+            std::ptr::null_mut(),
+            v.as_mut_ptr(),
+            4,
+            windows_sys::Win32::Security::Cryptography::BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+    if status < 0 {
+        // Never fails in practice; a clock-mixed value rather than a stop.
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+        return (t ^ (t >> 29)) as u32;
+    }
+    u32::from_le_bytes(v)
 }

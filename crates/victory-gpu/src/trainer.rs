@@ -378,6 +378,13 @@ pub fn command(words: &[&str]) -> String {
             (Ok(x), Ok(y)) => act(Action::More(more::Ask::GoTo(x, y))),
             _ => return "trainer: goto <x> <y> (whole metres)".to_owned(),
         },
+        ["density", p] => match p.parse::<u32>() {
+            Ok(p) if p <= 100 => {
+                more::set_density(p as f32 / 100.0);
+                return format!("trainer: people and traffic at {p}%");
+            }
+            _ => return "trainer: density 0..100".to_owned(),
+        },
         ["place", n] => match n.parse::<usize>() {
             Ok(n) if n >= 1 => act(Action::More(more::Ask::GoPlace(n - 1))),
             _ => return "trainer: place 1..".to_owned(),

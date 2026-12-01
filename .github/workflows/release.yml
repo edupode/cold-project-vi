@@ -29,7 +29,9 @@ jobs:
       - run: New-Item -ItemType Directory -Force dist
         shell: pwsh
       - name: VIctory
-        run: cargo build --locked --profile diag -p victory --features diagnostics
+        env:
+          RUSTFLAGS: -C target-cpu=x86-64-v3
+        run: cargo build --locked --profile ship -p victory --features diagnostics
       - name: Launcher
         shell: cmd
         run: launcher\build-launcher.cmd "%CD%\dist\Julia's Launcher.exe"
@@ -55,7 +57,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/diag/victory.exe dist/victory.exe
+          Copy-Item target/ship/victory.exe dist/victory.exe
           Compress-Archive -Path launcher/*.cs, launcher/build-launcher.cmd, launcher/icon.ico -DestinationPath dist/launcher-source.zip
           $version = (Select-String -Path launcher/Updater.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
           if ("v$version" -ne "${{ github.ref_name }}" -and "${{ github.event_name }}" -eq 'push') { throw "Updater.Version ($version) is not the tag (${{ github.ref_name }})" }

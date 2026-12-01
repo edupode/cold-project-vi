@@ -92,7 +92,17 @@ const SET_BLOCKING_OF_NON_TEMPORARY_EVENTS: Native = native("SET_BLOCKING_OF_NON
 const SET_PED_KEEP_TASK: Native = native("SET_PED_KEEP_TASK", 0x04BD_95E0, 0xF043_FD10_68E2_C789);
 /// (model as its 64-bit key, false): the model is streamed in.
 const REQUEST_MODEL: Native = native("REQUEST_MODEL", 0x0446_1060, 0x9DB9_03CF_05D7_01C5);
-const NATIVES: [Native; 6] = [REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK];
+/// (multiplier, a float cell), each frame: the ambient population only (what missions make is theirs).
+const AMBIENT_PED_DENSITY: Native = native("_SET_AMBIENT_PED_DENSITY_MULTIPLIER_THIS_FRAME", 0x04BD_BD40, 0x1DF5_91DA_54F2_AAC0);
+const SCENARIO_PED_DENSITY: Native = native("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", 0x04BD_B5E0, 0x5E3F_C767_85AA_9EBC);
+const VEHICLE_DENSITY: Native = native("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_2990, 0x03D8_4ECC_9F9C_8B14);
+const RANDOM_VEHICLE_DENSITY: Native = native("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_0FD0, 0x6F1E_15F3_E06E_2BBB);
+const PARKED_VEHICLE_DENSITY: Native = native("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", 0x04A9_08C0, 0xC729_E2B5_0120_5689);
+const DENSITY: [Native; 5] = [AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY];
+const NATIVES: [Native; 11] = [
+    REQUEST_MODEL, TASK_COMBAT_PED, GIVE_WEAPON_COLLECTION_TO_PED, SET_PED_COMBAT_ATTRIBUTES, SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, SET_PED_KEEP_TASK,
+    AMBIENT_PED_DENSITY, SCENARIO_PED_DENSITY, VEHICLE_DENSITY, RANDOM_VEHICLE_DENSITY, PARKED_VEHICLE_DENSITY,
+];
 /// The type constant `_GIVE_WEAPON_COLLECTION_TO_PED` takes last (the scripts' own form).
 const COLLECTION_TYPE: u64 = 0x0665_32DD;
 /// Weapon collections the game's scripts pass (ScriptHook VI's tally): each person gets one, in turn.
@@ -382,6 +392,50 @@ pub fn step_slow(by: isize) {
     let n = SLOW_SCALES.len() as isize;
     let i = SLOW.load(Ordering::Relaxed) as isize;
     SLOW.store((((i + by) % n + n) % n) as u32, Ordering::Relaxed);
+}
+
+/// The people and traffic around, as a share of the game's own (`VICTORY_DENSITY`, 0.0 to 1.0; F8 WORLD
+/// changes it): fewer of them is less work for the processor, which is what holds the frame rate.
+const DENSITY_STEPS: [f32; 7] = [0.0, 0.2, 0.3, 0.5, 0.7, 0.85, 1.0];
+static DENSITY_NOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+
+pub fn density() -> f32 {
+    let bits = DENSITY_NOW.load(Ordering::Relaxed);
+    if bits != u32::MAX {
+        return f32::from_bits(bits);
+    }
+    let asked = std::env::var("VICTORY_DENSITY").ok().and_then(|v| v.trim().parse::<f32>().ok()).filter(|d| d.is_finite()).map_or(1.0, |d| d.clamp(0.0, 1.0));
+    tracing::warn!(density = asked, "trainer: people and traffic around (VICTORY_DENSITY)");
+    DENSITY_NOW.store(asked.to_bits(), Ordering::Relaxed);
+    asked
+}
+
+pub fn set_density(d: f32) {
+    DENSITY_NOW.store(d.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+}
+
+pub fn density_available() -> bool {
+    works(&[AMBIENT_PED_DENSITY.site, SCENARIO_PED_DENSITY.site, VEHICLE_DENSITY.site, RANDOM_VEHICLE_DENSITY.site, PARKED_VEHICLE_DENSITY.site])
+}
+
+/// The next step of [`DENSITY_STEPS`] (`by` 1) or the one before (-1).
+pub fn step_density(by: isize) {
+    let now = density();
+    let i = DENSITY_STEPS.iter().position(|&s| s >= now - 0.001).unwrap_or(DENSITY_STEPS.len() - 1) as isize;
+    let n = DENSITY_STEPS.len() as isize;
+    set_density(DENSITY_STEPS.get(((i + by).clamp(0, n - 1)) as usize).copied().unwrap_or(1.0));
+}
+
+/// Each frame, below 100%: the game's own population multipliers (missions' and story people are not ambient).
+fn apply_density() {
+    let d = density();
+    if d >= 0.999 || !density_available() {
+        return;
+    }
+    let cell = u64::from(d.to_bits());
+    for n in DENSITY {
+        call(n, &mut [cell]);
+    }
 }
 
 pub fn hour() -> Option<u32> {
@@ -1181,6 +1235,7 @@ pub(super) fn run(a: Ask, ped: usize, now: u64) {
 
 /// What is held and pending, on every call of the hook.
 pub(super) fn service(ped: usize, now: u64) {
+    apply_density();
     let mut s = lock(&STATE);
     // The lists: at once, then every 20 s for a few minutes while the game loads names.
     let missing = weapons().is_empty() || weathers().is_empty();
