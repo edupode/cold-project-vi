@@ -2,7 +2,7 @@
 //! [`victory_mod_api::ModApi`]): the title's image, reading and writing its memory, lines of their own in
 //! the F8 menu, a call every frame, and (version 2) the F8 page itself for the mod that draws it.
 //!
-//! The F8 cheats (the trainer, the memory search, the cheats table) are a mod of their own since 0.3.58
+//! The F8 cheats (the trainer, the memory search, the cheats table) are a mod of their own since 0.3.57
 //! (Xbox Game Trainer by edupode, github.com/edupode/Xbox-game-trainer: `victory_cheats.dll` in the mods folder): without it F8 opens nothing.
 
 use std::ffi::{CStr, CString, c_char, c_void};

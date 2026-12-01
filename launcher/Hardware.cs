@@ -198,6 +198,9 @@ namespace VIctoryLauncher
             var m = Selected;
             var scale = EffectiveScale(m.Custom ? custom.Scale : m.Scale);
             if (scale != null && scale != "1.0") { set("VICTORY_RENDER_SCALE", scale); set("VICTORY_OWN_UPSCALER", "1"); }
+            // Version 2 of the mode (smoother), as for this repository's engine: Belobug's has the same switch
+            // (watch.rs hot_rest, VICTORY_GUARD_HOT=<ms>; there a block's rest doubles up to it).
+            if (ModeVersion == 2) set("VICTORY_GUARD_HOT", SmoothHotMs);
             return e;
         }
 
@@ -663,7 +666,8 @@ namespace VIctoryLauncher
 
         // The preset by its English key, whatever the launcher's language: reports and summaries group by it
         // (scripts/report-stats.py).
-        string PresetKey { get { return modeIndex >= 0 && modeIndex < ModeKeys.Length ? ModeKeys[modeIndex] : Selected.Name; } }
+        // Version 2 of a mode (mode_version) is its own preset in the reports and the stats: "<mode>-v2".
+        string PresetKey { get { return (modeIndex >= 0 && modeIndex < ModeKeys.Length ? ModeKeys[modeIndex] : Selected.Name) + (ModeVersion == 2 ? "-v2" : ""); } }
 
         // A game's FPS from its log: the engine's "victory_gpu::host: N fps, ..." lines every 5 seconds, the first
         // 90 seconds left out (loading). Kept for the next hardware report only after 3 minutes or more of play:
@@ -718,7 +722,8 @@ namespace VIctoryLauncher
                 WriteSetting("fps_median", median.ToString("0.0", inv));
                 WriteSetting("fps_low", low.ToString("0.0", inv));
                 WriteSetting("fps_minutes", Math.Round((ended - started).TotalMinutes).ToString(inv));
-                WriteSetting("fps_preset", modeIndex >= 0 && modeIndex < ModeKeys.Length ? ModeKeys[modeIndex] : "Recommended");
+                // (Version 2 of a mode counts apart in the stats: "<mode>-v2".)
+                WriteSetting("fps_preset", (modeIndex >= 0 && modeIndex < ModeKeys.Length ? ModeKeys[modeIndex] : "Recommended") + (ModeVersion == 2 ? "-v2" : ""));
                 WriteSetting("fps_engine", UseAmdEngine ? "amd" : (ReadSetting("engine") ?? "edupode"));
                 WriteSetting("fps_version", Updater.Version);
                 cpu.Sort(); gpu.Sort();
@@ -1110,6 +1115,7 @@ namespace VIctoryLauncher
             y += 60;
 
             y = SavesSection(page, X, y, W);
+            y = SaveLibrarySection(page, X, y, W);
             y = ReferencePcSection(page, X, y, W);
             y = PlayersPcsSection(page, X, y, W);
             page.Controls.Add(new Heading(L("Hardware sharing (only hardware)", "Partilha de hardware (so hardware)")) { Location = new Point(X, y), Width = W });

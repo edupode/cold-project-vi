@@ -18,11 +18,14 @@ set "RES="
 for %%f in ("%~dp0lang\*.json") do set RES=!RES! "/resource:%%~ff,lang.%%~nf.json"
 rem The ray-traced passes' pipelines the launcher skips: inside the program, so a launcher without the scripts folder beside it skips them too.
 set RES=!RES! "/resource:%~dp0..\scripts\rt_off_hashes.txt,rt_off_hashes.txt"
+rem The F8 cheats: Xbox Game Trainer's DLL (by edupode), put beside the engine before each game (Cheats.cs). The release
+rem workflow takes it from github.com/edupode/Xbox-game-trainer's latest release into launcher\victory_cheats.dll.
+if exist "%~dp0victory_cheats.dll" set RES=!RES! "/resource:%~dp0victory_cheats.dll,victory_cheats.dll"
 "%CSC%" /nologo /target:winexe /optimize+ /win32icon:"%~dp0icon.ico" /out:"%OUT%" ^
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.VisualBasic.dll ^
   /reference:System.Core.dll /reference:System.Data.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll ^
   /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll !RES! ^
   "%~dp0VIctoryLauncher.cs" "%~dp0Widgets.cs" "%~dp0SmoothMotion.cs" "%~dp0AmdFluidMotion.cs" "%~dp0Gpus.cs" "%~dp0Saves.cs" "%~dp0Setup.cs" "%~dp0Session.cs" ^
-  "%~dp0Hardware.cs" "%~dp0Updater.cs" "%~dp0ReleaseKey.cs" "%~dp0Reports.cs" "%~dp0Custom.cs" "%~dp0ShadersPage.cs" "%~dp0SessionLogs.cs" "%~dp0WhatsNew.cs" "%~dp0HardwareStats.cs" "%~dp0Cleanup.cs" "%~dp0Storage.cs" "%~dp0Agility.cs" "%~dp0French.cs" "%~dp0Languages.cs" "%~dp0PcTest.cs"
+  "%~dp0Hardware.cs" "%~dp0Updater.cs" "%~dp0ReleaseKey.cs" "%~dp0Reports.cs" "%~dp0Custom.cs" "%~dp0ShadersPage.cs" "%~dp0SessionLogs.cs" "%~dp0WhatsNew.cs" "%~dp0HardwareStats.cs" "%~dp0Cleanup.cs" "%~dp0Storage.cs" "%~dp0Agility.cs" "%~dp0French.cs" "%~dp0Languages.cs" "%~dp0PcTest.cs" "%~dp0Cheats.cs" "%~dp0Flags.cs" "%~dp0SaveLibrary.cs"
 if errorlevel 1 exit /b 1
 echo Built: "%OUT%"

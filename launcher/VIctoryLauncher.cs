@@ -48,6 +48,37 @@ namespace VIctoryLauncher
             if (args.Contains("--rebar-status")) return SmoothMotion.RebarSet() ? 0 : 1;
             // AMD Fluid Motion Frames through ADLX, in a process of its own (AmdFluidMotion.cs).
             if (args.Contains("--afmf")) return AmdFluidMotion.Child(args);
+            // `--print-env <folder>`: the settings each mode starts the game with, in version 1 and 2, one file each
+            // (<mode>-v<n>.env, KEY=VALUE lines), for the route test; launcher.ini is left as it was. No window.
+            int printEnv = Array.IndexOf(args, "--print-env");
+            if (printEnv >= 0 && printEnv + 1 < args.Length)
+            {
+                Theme.Use(SavedTheme());
+                // (launcher.ini as it was, also after the form is gone: closing it saves its settings.)
+                var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VIctory", "launcher.ini");
+                byte[] kept = File.Exists(ini) ? File.ReadAllBytes(ini) : null;
+                try { using (var form = new LauncherForm()) form.PrintEnvs(args[printEnv + 1]); }
+                finally { try { if (kept != null) File.WriteAllBytes(ini, kept); } catch (Exception) { } }
+                return 0;
+            }
+            // `--shot <page> <file.png> [height]`: that page drawn into a picture, for checking a layout; no window is
+            // left and launcher.ini is left as it was.
+            int shot = Array.IndexOf(args, "--shot");
+            int shotPage, shotH;
+            if (shot >= 0 && shot + 2 < args.Length && int.TryParse(args[shot + 1], out shotPage))
+            {
+                if (shot + 3 >= args.Length || !int.TryParse(args[shot + 3], out shotH)) shotH = 900;
+                int shotScroll;
+                if (shot + 4 >= args.Length || !int.TryParse(args[shot + 4], out shotScroll)) shotScroll = 0;
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Theme.Use(SavedTheme());
+                var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VIctory", "launcher.ini");
+                byte[] kept = File.Exists(ini) ? File.ReadAllBytes(ini) : null;
+                try { using (var form = new LauncherForm()) form.Shot(shotPage, args[shot + 2], shotH, shotScroll); }
+                finally { try { if (kept != null) File.WriteAllBytes(ini, kept); } catch (Exception) { } }
+                return 0;
+            }
             // After an update: the launcher it replaced ends first (it still holds the one-launcher lock).
             int wait = Array.IndexOf(args, "--wait-pid");
             int pid;
@@ -182,6 +213,19 @@ namespace VIctoryLauncher
         // The order the preset cards show the modes in (modes keep their numbers in launcher.ini).
         static readonly int[] CardOrder = { 0, 1, 2, 5, 3, 4, 6 };
         const int ModeUltraLow = 5, ModeCustom = 6;
+        // Two versions of every mode (mode_version in launcher.ini): 1 as the mode is, the most frames; 2 smoother, the
+        // memory guards' blocks the title writes again and again left open a moment (VICTORY_GUARD_HOT, ms): fewer and
+        // shorter stutters on the route test (1 Dec 2026: 4 hitches, the longest 378 ms, against 7 and 571 ms) for a
+        // little of the average.
+        const string SmoothHotMs = "15";
+        int ModeVersion { get { return ReadSetting("mode_version") == "2" ? 2 : 1; } }
+        Pill version1, version2;
+        void ShowVersion()
+        {
+            if (version1 == null) return;
+            version1.Main = ModeVersion == 1;
+            version2.Main = ModeVersion == 2;
+        }
         // People and traffic around (VICTORY_DENSITY, %): the processor is what holds the frame rate, and fewer ambient
         // people and cars are less of its work (missions' and story people are not ambient). Recommended 70, Beefy and
         // the sharp ones 100; -1: the player's own (Custom).
@@ -293,12 +337,62 @@ namespace VIctoryLauncher
                 if (argv[a] == "--page" && int.TryParse(argv[a + 1], out page) && page >= 0 && page < pages.Count) Show(page);
         }
 
+        // `--shot`: the page drawn, the window as tall as `height` so a long page shows whole.
+        // (In `--shot` the window's start-up work, checks and notices, is not done.)
+        static bool shotMode;
+
+        internal void Shot(int page, string file, int height, int scroll)
+        {
+            shotMode = true;
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(-20000, -20000);
+            ShowInTaskbar = false;
+            Opacity = 0.01;
+            Visible = true;
+            ClientSize = new Size(ClientSize.Width, height);
+            for (int i = 0; i < 20; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+            Show(page);
+            PerformLayout();
+            var shown = pages[page] as ScrollableControl;
+            if (shown != null && scroll > 0) shown.AutoScrollPosition = new Point(0, scroll);
+            for (int i = 0; i < 20; i++) { Application.DoEvents(); System.Threading.Thread.Sleep(50); }
+            using (var bmp = new Bitmap(Width, Height))
+            {
+                DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+                bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+            }
+        }
+
+        // `--print-env`: each mode but Custom and Classic cgbj, version 1 and 2, as Environment2 makes them.
+        internal void PrintEnvs(string dir)
+        {
+            byte[] before = File.Exists(settingsFile) ? File.ReadAllBytes(settingsFile) : null;
+            try
+            {
+                Directory.CreateDirectory(dir);
+                foreach (var k in new[] { 0, 1, 2, 3, ModeUltraLow })
+                    foreach (var v in new[] { "1", "2" })
+                    {
+                        WriteSetting("mode_version", v);
+                        SelectMode(k);
+                        if (ModeDensity(k) >= 0) WriteSetting("density", ModeDensity(k).ToString());
+                        var lines = Environment2().OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value).ToArray();
+                        File.WriteAllLines(Path.Combine(dir, ModeKeys[k].Replace(" ", "") + "-v" + v + ".env"), lines);
+                    }
+            }
+            finally
+            {
+                try { if (before != null) File.WriteAllBytes(settingsFile, before); } catch (Exception) { }
+            }
+        }
+
         // Work on other threads that reports back to the window starts once the window exists.
         ToolTip tips;
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (shotMode) return;
             // The first focus on PLAY: a list lower on the page would take it, and the page would open scrolled down to it.
             if (playButton != null && playButton.CanFocus) ActiveControl = playButton;
             // PLAY follows the game and the tasks on its own (a game closed, a build done).
@@ -789,8 +883,22 @@ namespace VIctoryLauncher
                 page.Controls.Add(c);
             }
             y += 90;
-            modeInfo = new Label { Location = new Point(X, y), Size = new Size(W - 120, 52), ForeColor = Theme.Soft, BackColor = Theme.Back, Font = Theme.Ui(9f) };
+            modeInfo = new Label { Location = new Point(X, y), Size = new Size(W - 500, 52), ForeColor = Theme.Soft, BackColor = Theme.Back, Font = Theme.Ui(9f) };
             page.Controls.Add(modeInfo);
+            // Version 1 or 2 of the mode picked (Beefy PC mode 1 / 2, and every other mode the same).
+            version1 = new Pill { Text = L("Version 1 · more FPS", "Versao 1 · mais FPS", "Version 1 · plus d'IPS"), Location = new Point(X + W - 474, y + 8), Size = new Size(230, 34) };
+            version2 = new Pill { Text = L("Version 2 · smoother", "Versao 2 · mais suave", "Version 2 · plus fluide"), Location = new Point(X + W - 234, y + 8), Size = new Size(234, 34) };
+            Action<string> pickVersion = v => { WriteSetting("mode_version", v); ManualChoice(); ShowVersion(); SaveSettings(); Refresh2(); };
+            version1.Click += (s, e) => pickVersion("1");
+            version2.Click += (s, e) => pickVersion("2");
+            var versionTip = new ToolTip { AutoPopDelay = 20000 };
+            versionTip.SetToolTip(version1, L("The mode as it is: the most frames a second.", "O modo tal como e: o maximo de frames por segundo.", "Le mode tel quel : le plus d'images par seconde."));
+            versionTip.SetToolTip(version2, L("The same mode, smoother: fewer and shorter stutters (jumping through a window, turning the camera), for a little of the average FPS.",
+                "O mesmo modo, mais suave: menos engasgos e mais curtos (saltar de uma janela, rodar a camara), por um pouco da media de FPS.",
+                "Le même mode, plus fluide : moins de saccades et plus courtes, pour un peu de la moyenne d'IPS."));
+            page.Controls.Add(version1);
+            page.Controls.Add(version2);
+            ShowVersion();
             y += 66;
 
             // Launch options: three columns of flat rows (title, one muted line, the switch), a hairline between rows.
@@ -2254,6 +2362,8 @@ namespace VIctoryLauncher
             if (fightsBox.Checked && !m.Modest && !m.UltraLow && !integratedOnly && vramGb >= 11) set("VICTORY_CARD_BUFFERS_MB", "2048");
             if (panelBox.Checked) set("VICTORY_PANEL", "1");
             { int d = DensityNow(); if (d < 100) set("VICTORY_DENSITY", (d / 100.0).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
+            // Version 2 of the mode: smoother (see SmoothHotMs).
+            if (ModeVersion == 2) set("VICTORY_GUARD_HOT", SmoothHotMs);
             // The game's language (a locale name, game_lang in launcher.ini; "pc": the PC's). On a Portuguese PC
             // Brazilian Portuguese: the game has no pt-PT, and with it took another language (saves came in German).
             {
@@ -2556,6 +2666,8 @@ namespace VIctoryLauncher
             var psi = new ProcessStartInfo(VictoryExe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, WorkingDirectory = UseAmdEngine ? AmdEngineDir : root };
             var env = Environment2();
             foreach (var kv in env) psi.EnvironmentVariables[kv.Key] = kv.Value;
+            // The F8 cheats (Xbox Game Trainer's DLL, Cheats.cs) in the engine's mods folder before a game.
+            if (args.StartsWith("run ")) { EnsureCheats(env); SaveLibraryBeforeGame(); }
             Directory.CreateDirectory(Path.GetDirectoryName(logFile));
             var writer = new StreamWriter(logFile, true, new UTF8Encoding(false)) { AutoFlush = true };
             // The settings the game really starts with, and where each came from: the launcher (its page and
@@ -2741,6 +2853,8 @@ namespace VIctoryLauncher
                         catch (Exception) { }
                     }
                     SendSessionLog(log, code, started, DateTime.Now);
+                    // What the game saved back into the save library (SaveLibrary.cs; nothing when it is empty).
+                    SaveLibraryAfterGame();
                     // This game's FPS for the players' averages (sent with the hardware report, when sharing is on).
                     KeepFps(log, started, DateTime.Now);
                     if (gameProc != p) return; // closed from the launcher (Close game, or PLAY again)

@@ -32,6 +32,17 @@ jobs:
         env:
           RUSTFLAGS: -C target-cpu=x86-64-v3
         run: cargo build --locked --profile ship -p victory --features diagnostics
+      - name: F8 cheats (Xbox Game Trainer by edupode, github.com/edupode/Xbox-game-trainer; GPL-3.0 with attribution)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The latest release of the trainer, test versions included: its DLL goes inside the launcher (Cheats.cs).
+          $tag = gh release list -R edupode/Xbox-game-trainer --limit 1 --json tagName --jq '.[0].tagName'
+          gh release download $tag -R edupode/Xbox-game-trainer -p victory_cheats.dll -D launcher --clobber
+          $size = (Get-Item launcher/victory_cheats.dll).Length
+          if ($size -lt 500KB) { throw "victory_cheats.dll from $tag is $size bytes" }
+          "F8 cheats: Xbox Game Trainer $tag, $size bytes"
       - name: Launcher
         shell: cmd
         run: launcher\build-launcher.cmd "%CD%\dist\Julia's Launcher.exe"
