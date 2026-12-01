@@ -182,7 +182,7 @@ namespace VIctoryLauncher
             foreach (var kv in chosen)
             {
                 var f = Find(kv.Key);
-                if (f == null || !f.Allows(kv.Value) || kv.Value == AsPreset) continue;
+                if (f == null || !f.Allows(kv.Value) || kv.Value == AsPreset || Wine.Forces(f.Key)) continue;
                 if (kv.Value == Unset) e.Remove(kv.Key); else e[kv.Key] = kv.Value;
             }
         }

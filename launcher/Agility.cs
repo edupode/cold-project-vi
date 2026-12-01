@@ -22,6 +22,8 @@ namespace VIctoryLauncher
         // In the background at start and before PLAY; quiet unless it had to fetch the file.
         void EnsureAgility()
         {
+            // Under Wine D3D12 is vkd3d-proton's, which never reads the Agility SDK: nothing to fetch (Linux.cs).
+            if (Wine.Here) return;
             new Thread(() => {
                 lock (agilityLock)
                 {

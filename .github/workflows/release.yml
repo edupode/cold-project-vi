@@ -74,6 +74,18 @@ jobs:
           if ("v$version" -ne "${{ github.ref_name }}" -and "${{ github.event_name }}" -eq 'push') { throw "Updater.Version ($version) is not the tag (${{ github.ref_name }})" }
           Get-ChildItem dist -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt
           "VI_VERSION=$($version -replace '-.*','')" | Out-File -Append $env:GITHUB_ENV
+      - name: Linux package (the same programs through Proton or Wine; linux/README.md)
+        shell: pwsh
+        run: |
+          # The modes for `play.sh --mode`, as the launcher makes them for a PC of no particular make (Linux.cs).
+          $p = Start-Process "dist/Julia's Launcher.exe" -ArgumentList "--print-env `"$PWD\linux-modes`" --generic" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "--print-env did not end in 3 minutes" }
+          if ($p.ExitCode -ne 0) { throw "--print-env ended with $($p.ExitCode)" }
+          $version = (Select-String -Path launcher/Updater.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
+          python linux/make-package.py --dist dist --modes linux-modes --version $version --out "dist/VIctory-Linux-$version.zip"
+          if ($LASTEXITCODE -ne 0) { throw "make-package.py failed" }
+          $zip = Get-Item "dist/VIctory-Linux-$version.zip"
+          "{0}  {1}" -f (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower(), $zip.Name | Add-Content dist/SHA256SUMS.txt
       - name: Installer
         shell: pwsh
         run: |
@@ -86,6 +98,7 @@ jobs:
             dist/victory.exe
             dist/VI-Setup-*.exe
             dist/nvsmooth30-version.dll
+            dist/VIctory-Linux-*.zip
       - name: Draft release
         if: github.event_name == 'push'
         shell: pwsh

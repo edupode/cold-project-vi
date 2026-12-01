@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/VRAM-6--8%20GB%20of%2012-ffc371?style=flat-square" alt="VRAM"/>
   <img src="https://img.shields.io/badge/RAM-~20%20GB-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
+  <img src="https://img.shields.io/badge/Linux-Proton%20%7C%20Steam%20Deck-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux, Steam Deck"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
   <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
   <img src="https://img.shields.io/badge/Rust-pinned-B7410E?style=flat-square&logo=rust" alt="Rust"/>
@@ -256,6 +257,8 @@ Points past 50 are our estimate (PortWatch counts them only with proof, a video)
 
 **[Releases](https://github.com/felicienradio/cold-project-vi/releases/latest)**: get `VI-Setup-<version>.exe` and run it.
 
+**Linux and Steam Deck:** get `VIctory-Linux-<version>.zip` instead; see [Linux and Steam Deck](#linux-and-steam-deck).
+
 [Is it safe?](docs/SAFETY.md) · [Code signing policy](docs/CODE-SIGNING-POLICY.md) · [Privacy](docs/CODE-SIGNING-POLICY.md#privacy)
 
 - **One administrator prompt at the start.** After that the installer does the rest in the background:
@@ -366,6 +369,38 @@ English by default, **Português** and **Français** in the side bar; this page 
      - **Discord:** send the zip in the **"Send bugs here please"** channel on [Discord](https://discord.gg/648WEXCAsZ).
 
   Nothing is sent by the launcher itself.
+
+## Linux and Steam Deck
+
+There is no native Linux build: the engine is Direct3D 12 and Windows APIs throughout. The release's
+**`VIctory-Linux-<version>.zip`** holds the same Windows programs and a script, `play.sh`, that runs them through
+**Proton or Wine** with **vkd3d-proton** as the Direct3D 12. Its guide, [linux/README.md](linux/README.md), has the
+details.
+
+**You need:** your own legally obtained copy of the game; **Proton 9 or newer** (Steam's, GE-Proton or proton-cachyos),
+or Wine 9+ with vkd3d-proton; a recent Vulkan driver (Mesa for AMD/Intel, NVIDIA's own driver); the same card and
+RAM as on Windows; `vm.max_map_count` of 1048576 (SteamOS, Fedora, Arch and CachyOS already have it).
+
+```sh
+unzip VIctory-Linux-*.zip -d ~/Games/victory && cd ~/Games/victory
+./play.sh --check                                # what was found, what is missing
+./play.sh                                        # Julia's Launcher, under Wine Mono
+./play.sh --mode UltraLow --game /path/to/game   # no launcher window (Steam Deck: start here)
+```
+
+- `play.sh` finds Proton by itself (proton-cachyos first, then GE-Proton, Proton) and keeps everything in
+  `~/.local/share/victory-linux`: its own prefix, logs and shader cache.
+- The engine finds Wine by itself and uses the settings that are fast and safe there (measured by a Linux tester on
+  an RX 9070 XT with proton-cachyos). Under Wine the launcher does not offer the switches that broke there and skips
+  the Windows-only Setup steps.
+- If the launcher's window does not work: `./play.sh --dotnet` once, or play with `--mode`.
+- **Steam Deck (Game Mode):** add `play.sh` as a non-Steam game, launch options
+  `--mode UltraLow --game /home/deck/path/to/game`, no compatibility tool (the script picks Proton itself).
+- **Known limits:** slower than Windows on the same PC (memory bookkeeping goes through Wine); stutters the first
+  minutes while vkd3d-proton builds its cache; Smooth Motion, AMD Fluid Motion Frames and NVSmooth30 are Windows
+  driver features and are off. Linux support is new and not yet tested by us on a Deck: send your logs.
+- Ideas taken, with thanks, from [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) (lobomfz), the Linux-first
+  fork, and [xmem-launcher](https://github.com/k-qno1/xmem-launcher) (k-qno1).
 
 ## Which PCs can play
 

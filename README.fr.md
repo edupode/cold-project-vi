@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/VRAM-6--8%20Go%20sur%2012-ffc371?style=flat-square" alt="VRAM"/>
   <img src="https://img.shields.io/badge/RAM-~20%20Go-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
+  <img src="https://img.shields.io/badge/Linux-Proton%20%7C%20Steam%20Deck-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux, Steam Deck"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
   <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
   <img src="https://img.shields.io/badge/licence-GPL--3.0-845ec2?style=flat-square" alt="GPL-3.0"/>
@@ -240,6 +241,8 @@ une preuve, une vidéo).
 
 **[Releases](https://github.com/felicienradio/cold-project-vi/releases/latest)** : prenez `VI-Setup-<version>.exe` et lancez-le.
 
+**Linux et Steam Deck :** prenez plutôt `VIctory-Linux-<version>.zip` ; voir [Linux et Steam Deck](#linux-et-steam-deck).
+
 - **Une seule demande administrateur au début.** Ensuite l'installateur fait le reste en arrière-plan :
   - le mode d'alimentation ;
   - la mémoire virtuelle ;
@@ -357,6 +360,40 @@ Le launcher est en anglais par défaut, avec le **portugais** et le **français*
      - **Discord :** envoyez le zip dans le salon **« Send bugs here please »** sur [Discord](https://discord.gg/648WEXCAsZ).
 
   Le launcher n'envoie rien lui-même.
+
+## Linux et Steam Deck
+
+Il n'y a pas de version native pour Linux : le moteur est en Direct3D 12 et en API Windows de bout en bout. Le
+**`VIctory-Linux-<version>.zip`** de chaque version contient les mêmes programmes Windows et un script, `play.sh`, qui
+les lance avec **Proton ou Wine** et **vkd3d-proton** comme Direct3D 12. Son guide, [linux/README.md](linux/README.md)
+(en anglais), donne les détails.
+
+**Il te faut :** ta propre copie du jeu, obtenue légalement ; **Proton 9 ou plus récent** (celui de Steam, GE-Proton
+ou proton-cachyos), ou Wine 9+ avec vkd3d-proton ; un pilote Vulkan récent (Mesa pour AMD/Intel, le pilote NVIDIA) ;
+la même carte et la même RAM que sous Windows ; `vm.max_map_count` à 1048576 (SteamOS, Fedora, Arch et CachyOS l'ont
+déjà).
+
+```sh
+unzip VIctory-Linux-*.zip -d ~/Games/victory && cd ~/Games/victory
+./play.sh --check                                # ce qui a été trouvé, ce qui manque
+./play.sh                                        # Julia's Launcher, sous Wine Mono
+./play.sh --mode UltraLow --game /chemin/du/jeu  # sans la fenêtre du launcher (Steam Deck : commence ici)
+```
+
+- `play.sh` trouve Proton tout seul (d'abord proton-cachyos, puis GE-Proton et Proton) et garde tout dans
+  `~/.local/share/victory-linux` : son propre préfixe, les logs et le cache de shaders.
+- Le moteur détecte Wine tout seul et utilise les réglages rapides et sûrs là-bas (mesurés par un testeur Linux sur
+  une RX 9070 XT avec proton-cachyos). Sous Wine le launcher ne propose pas les interrupteurs qui cassaient et saute
+  les étapes d'installation propres à Windows.
+- Si la fenêtre du launcher ne marche pas : `./play.sh --dotnet` une fois, ou joue avec `--mode`.
+- **Steam Deck (mode Jeu) :** ajoute `play.sh` comme jeu non-Steam, options de lancement
+  `--mode UltraLow --game /home/deck/chemin/du/jeu`, sans outil de compatibilité (le script choisit Proton lui-même).
+- **Limites connues :** plus lent que Windows sur le même PC (la gestion de la mémoire passe par Wine) ; saccades les
+  premières minutes pendant que vkd3d-proton fait son cache ; Smooth Motion, AMD Fluid Motion Frames et NVSmooth30
+  sont des fonctions du pilote Windows et restent désactivées. Le support Linux est nouveau et pas encore testé par
+  nous sur une Deck : envoie tes logs.
+- Idées reprises, avec nos remerciements, de [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) (lobomfz), le
+  fork pensé pour Linux, et de [xmem-launcher](https://github.com/k-qno1/xmem-launcher) (k-qno1).
 
 ## Quels PC peuvent jouer
 
