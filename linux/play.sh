@@ -448,7 +448,7 @@ fi
 if [ ! -f "$BIN/$LAUNCHER_NAME" ]; then
   die "$LAUNCHER_NAME is not beside victory.exe. Use --mode to start the game without it."
 fi
-say "Julia's Launcher with $RUNNER_NAME. If its window does not work, try --dotnet once, or play without it: --mode UltraLow (see --list-modes)."
+say "Julia's Launcher with $RUNNER_NAME. Its window did not open in our first Wine Mono test: if it stays empty, close this (Ctrl+C) and play without it, ./play.sh --mode UltraLow --game <folder>, or try --dotnet once."
 [ -n "$GAME" ] && export VI_LINUX_GAME_DIR="$(readlink -f "$GAME")"
 cd "$BIN" || exit 1
 check_memory

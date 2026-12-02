@@ -34,7 +34,8 @@ unzip VIctory-Linux-*.zip -d ~/Games/victory     # any folder
 cd ~/Games/victory
 chmod +x play.sh
 ./play.sh --check        # the Proton/Wine found, Vulkan, the memory map limit
-./play.sh                # Julia's Launcher
+./play.sh                # Julia's Launcher (its window may not open yet: see below)
+./play.sh --mode UltraLow --game /path/to/your/game   # the game without the launcher
 ```
 
 `play.sh` picks a runner by itself: proton-cachyos first (what the Linux tests ran on), then GE-Proton, Proton
@@ -49,11 +50,16 @@ and data. Nothing is installed elsewhere.
 ### The launcher's window
 
 Julia's Launcher is a .NET Framework (WinForms) program. Under Proton and Wine it runs on **Wine Mono**, which
-Proton brings and most distributions package (`wine-mono`). If its window does not open or draws badly:
+Proton brings and most distributions package (`wine-mono`).
 
-1. `./play.sh --dotnet` once: installs Microsoft's .NET Framework 4.8 in the prefix with `winetricks` (slow), then
-   start `./play.sh` again;
-2. or play without the launcher (next section).
+> [!IMPORTANT]
+> In our only test so far (Wine 9.0 with Wine Mono 8.1, no graphics card) the launcher ran and made its settings
+> (`--print-env`), but **its window never appeared**: the process stayed alive with an empty screen. Newer Proton
+> versions bring a newer Wine Mono and may do better; nobody has tried yet. Until then:
+
+1. **play without the launcher** (next section): `./play.sh --mode UltraLow --game /path/to/your/game`;
+2. or try `./play.sh --dotnet` once: it installs Microsoft's .NET Framework 4.8 in the prefix with `winetricks`
+   (slow), in place of Wine Mono; then start `./play.sh` again. Not tested by us either.
 
 Under Wine the launcher shows a short Linux note, skips the Setup steps that only mean something on Windows (power
 plan, virtual memory, graphics preference, driver profiles, Resizable BAR) and does not offer the engine switches

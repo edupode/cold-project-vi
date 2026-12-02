@@ -385,7 +385,9 @@ unzip VIctory-Linux-*.zip -d ~/Games/victory && cd ~/Games/victory
 - Le moteur détecte Wine tout seul et utilise les réglages rapides et sûrs là-bas (mesurés par un testeur Linux sur
   une RX 9070 XT avec proton-cachyos). Sous Wine le launcher ne propose pas les interrupteurs qui cassaient et saute
   les étapes d'installation propres à Windows.
-- Si la fenêtre du launcher ne marche pas : `./play.sh --dotnet` une fois, ou joue avec `--mode`.
+- Lors de notre premier test sous Wine (Wine 9.0, Wine Mono 8.1), la fenêtre du launcher **ne s'est pas ouverte**
+  (ses réglages oui) : joue avec `--mode`, ou essaie `./play.sh --dotnet` une fois (le .NET de Microsoft à la place de
+  Wine Mono, pas testé).
 - **Steam Deck (mode Jeu) :** ajoute `play.sh` comme jeu non-Steam, options de lancement
   `--mode UltraLow --game /home/deck/chemin/du/jeu`, sans outil de compatibilité (le script choisit Proton lui-même).
 - **Limites connues :** plus lent que Windows sur le même PC (la gestion de la mémoire passe par Wine) ; saccades les
