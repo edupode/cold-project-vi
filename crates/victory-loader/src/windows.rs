@@ -97,6 +97,8 @@ pub fn load(prepared: &PreparedImage, dir: &Path) -> Result<LoadedImage> {
         tracing::warn!(armed, "the title's stops after a component that did not start are taken as going on without it (VICTORY_FEATURE_ASSERT=1 keeps them)");
     }
     // SAFETY: just mapped, and no title code has run.
+    let _ = unsafe { crate::hooks::output_size(loaded.base(), &prepared.original_hash) };
+    // SAFETY: just mapped, and no title code has run.
     let levers = unsafe { crate::hooks::resolution_levers(loaded.base(), &prepared.original_hash) };
     if levers > 0 {
         tracing::warn!(

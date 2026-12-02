@@ -221,6 +221,150 @@ fn parse_scale(text: &str) -> Option<f32> {
     (0.2..=1.0).contains(&v).then_some(v)
 }
 
+/// Environment variable with the title's output size (`<w>x<h>`): the size is
+/// written into its settings and applied (`output_size`). Unset: the title's
+/// own (its settings.xml, 1920x1080 here), whatever display mode is reported.
+pub(crate) const OUTPUT_ENV: &str = "VICTORY_OUTPUT";
+
+/// The screen size setter, the screen height it keeps, and what the title
+/// calls when that height changed (image offsets, 1.0.2.1).
+const SET_SCREEN_SIZE: usize = 0x2478130;
+const SCREEN_HEIGHT: usize = 0xa9438d0;
+const HEIGHT_CHANGED: usize = 0xd8c3a0;
+
+/// +0x22434a0 from +0x224352b: the title hands the size in its settings
+/// (+0x204/+0x208 of them) to the screen size setter. From Belobug's
+/// VIctory-Belobug-AMD (crates/victory-loader/src/resolution.rs), where the
+/// title's own analysis is: the display mode list it matches against is its
+/// own (1280x720 to 3840x2160), not the DXGI output's, which is why
+/// `VICTORY_DISPLAY_MODE` alone changes nothing.
+const OUTPUT_SITE: usize = 0x224352b;
+const OUTPUT_BYTES: &[u8] = &[
+    0x8b, 0x0d, 0x9b, 0x03, 0x70, 0x08, // mov ecx, [+0xa9438cc]
+    0x8b, 0x86, 0x04, 0x02, 0x00, 0x00, // mov eax, [rsi+204h]
+    0x39, 0xc1, 0x75, 0x0d, // cmp ecx, eax ; jne
+    0x8b, 0x96, 0x08, 0x02, 0x00, 0x00, // mov edx, [rsi+208h]
+    0xe8, 0xea, 0x4b, 0x23, 0x00, 0xeb, 0x20, // call +0x2478130 ; jmp +0x2243568
+    0x8b, 0xbe, 0x08, 0x02, 0x00, 0x00, // mov edi, [rsi+208h]
+    0x8b, 0x2d, 0x7c, 0x03, 0x70, 0x08, // mov ebp, [+0xa9438d0]
+    0x89, 0xc1, 0x89, 0xfa, // mov ecx, eax ; mov edx, edi
+    0xe8, 0xd3, 0x4b, 0x23, 0x00, // call +0x2478130
+    0x39, 0xfd, 0x74, 0x07, 0xb1, 0x01, // cmp ebp, edi ; je ; mov cl, 1
+    0xe8, 0x38, 0x8e, 0xb4, 0xfe, // call +0xd8c3a0
+];
+
+/// +0x247ad10, after the back buffers are made in their pool (64 MB on Series
+/// X, 82 MB on Series S): `int3` unless less than 2 MB of it is left over.
+/// Sized for 3840x2160; with another output size it is jumped over.
+const POOL_CHECK_SITE: usize = 0x247af25;
+const POOL_CHECK_BYTES: &[u8] = &[0x48, 0x3d, 0xff, 0xff, 0x1f, 0x00, 0x76, 0x01, 0xcc]; // cmp rax, 1FFFFFh ; jbe +1 ; int3
+
+/// +0x247ad45, before the back buffers are made: the size of the pool they are
+/// made in, 82 MB or 64 MB by console, picked by a `cmovne`. Both
+/// are sized for 1920x1080; above it the pool runs out and its allocator
+/// (+0x56a2a60) stops at its `int3` (+0x56a2afd). Both sizes are grown by
+/// the output's pixels over 1920x1080's.
+const POOL_SIZE_SITE: usize = 0x247ad45;
+const POOL_SIZE_BYTES: &[u8] = &[0xb8, 0x00, 0x00, 0x20, 0x05, 0xb9, 0x00, 0x00, 0x00, 0x04]; // mov eax, 5200000h ; mov ecx, 4000000h
+
+/// [`POOL_SIZE_BYTES`] for `width` x `height`: each size times the output's
+/// pixels over 1920x1080's (never less), in whole MB.
+fn pool_size_code(width: u32, height: u32) -> Vec<u8> {
+    let grow = |mb: u64| -> u32 {
+        let pixels = u64::from(width) * u64::from(height);
+        let bytes = (mb << 20).max((mb << 20) * pixels / (1920 * 1080));
+        u32::try_from(bytes.div_ceil(1 << 20) << 20).unwrap_or(u32::MAX & !0xfffff)
+    };
+    let mut c = vec![0xb8];
+    c.extend(grow(82).to_le_bytes());
+    c.push(0xb9);
+    c.extend(grow(64).to_le_bytes());
+    c
+}
+
+/// `rel32` from the end of an instruction at image offset `next` to `to`.
+fn rel32(to: usize, next: usize) -> [u8; 4] {
+    ((to as i64 - next as i64) as i32).to_le_bytes()
+}
+
+/// What goes at [`OUTPUT_SITE`] for `width` x `height` (as long as the bytes
+/// it replaces): the size written into the settings, then the title's own
+/// path (screen size set, the height-changed call if it changed).
+fn output_code(width: u32, height: u32) -> Vec<u8> {
+    let at = OUTPUT_SITE;
+    let mut c = Vec::with_capacity(OUTPUT_BYTES.len());
+    c.push(0xb8); // mov eax, width
+    c.extend(width.to_le_bytes());
+    c.extend([0x89, 0x86, 0x04, 0x02, 0x00, 0x00]); // mov [rsi+204h], eax
+    c.push(0xbf); // mov edi, height
+    c.extend(height.to_le_bytes());
+    c.extend([0x89, 0xbe, 0x08, 0x02, 0x00, 0x00]); // mov [rsi+208h], edi
+    c.extend([0x8b, 0x2d]); // mov ebp, [screen height]
+    c.extend(rel32(SCREEN_HEIGHT, at + c.len() + 4));
+    c.extend([0x89, 0xc1, 0x89, 0xfa]); // mov ecx, eax ; mov edx, edi
+    c.push(0xe8); // call the setter
+    c.extend(rel32(SET_SCREEN_SIZE, at + c.len() + 4));
+    let end = OUTPUT_BYTES.len();
+    c.extend([0x39, 0xfd, 0x74, (end - (c.len() + 4)) as u8]); // cmp ebp, edi ; je end
+    c.extend([0xb1, 0x01, 0xe8]); // mov cl, 1 ; call
+    c.extend(rel32(HEIGHT_CHANGED, at + c.len() + 4));
+    c.extend([0xeb, (end - (c.len() + 2)) as u8]); // jmp end
+    c.resize(end, 0xcc);
+    c
+}
+
+/// `VICTORY_OUTPUT=<w>x<h>` (640x360 to 7680x4320, 16:9 or not), or `None`.
+fn parse_output(spec: &str) -> Option<(u32, u32)> {
+    let (w, h) = spec.trim().split_once(['x', 'X'])?;
+    let size: (u32, u32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+    ((640..=7680).contains(&size.0) && (360..=4320).contains(&size.1)).then_some(size)
+}
+
+/// The title's output size (`VICTORY_OUTPUT`): its settings' size replaced
+/// and applied, the back buffer pool grown for it and its left-over check
+/// jumped over. Each
+/// place compared with the 1.0.2.1 bytes first. Returns how many were
+/// changed.
+///
+/// # Safety
+/// `base` is the mapped executable; no title code has run.
+pub(crate) unsafe fn output_size(base: usize, hash: &blake3::Hash) -> usize {
+    let Some(spec) = std::env::var(OUTPUT_ENV).ok() else { return 0 };
+    if !hash.to_hex().starts_with(BUILD_1_0_2_1) {
+        return 0;
+    }
+    let Some((width, height)) = parse_output(&spec) else {
+        tracing::warn!(spec, "VICTORY_OUTPUT: expected <width>x<height>, 640x360 to 7680x4320; the title's own size is kept");
+        return 0;
+    };
+    let code = output_code(width, height);
+    let pool_size = pool_size_code(width, height);
+    let mut pool = POOL_CHECK_BYTES[..8].to_vec();
+    pool[6] = 0xeb; // jmp +1 in place of jbe +1
+    let mut applied = 0;
+    for p in [
+        Patch { what: "output size: the settings' size replaced and applied", rva: OUTPUT_SITE, expect: OUTPUT_BYTES, new: &code },
+        Patch { what: "output size: the back buffer pool's left-over check jumped over", rva: POOL_CHECK_SITE, expect: &POOL_CHECK_BYTES[..8], new: &pool },
+        Patch { what: "output size: the back buffer pool grown for it", rva: POOL_SIZE_SITE, expect: POOL_SIZE_BYTES, new: &pool_size },
+    ] {
+        // SAFETY: forwarded from this function's contract.
+        applied += usize::from(unsafe { apply(base, &p) });
+    }
+    tracing::warn!(width, height, applied, "the title's output size (VICTORY_OUTPUT)");
+    // What the title's screen size is in play: read from its own variables 90 s in and every minute after,
+    // three times, so a log says whether the size took.
+    let screen = base + SCREEN_HEIGHT - 4;
+    let _ = std::thread::Builder::new().name("victory-output-check".into()).spawn(move || {
+        for wait in [90u64, 60, 60] {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            // SAFETY: two u32 of the mapped image's data section, read whole.
+            let (w, h) = unsafe { (std::ptr::read_volatile(screen as *const u32), std::ptr::read_volatile((screen + 4) as *const u32)) };
+            tracing::warn!(width = w, height = h, asked_width = width, asked_height = height, "the title's screen size now");
+        }
+    });
+    applied
+}
+
 /// Applies the resolution levers asked for in the environment
 /// ([`RENDER_SCALE_ENV`], [`OWN_UPSCALER_ENV`]). Returns how many applied.
 ///
@@ -337,3 +481,20 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod output_pool_tests {
+    use super::*;
+
+    #[test]
+    fn pool_size_grows_with_the_output() {
+        assert_eq!(pool_size_code(1920, 1080), POOL_SIZE_BYTES.to_vec());
+        assert_eq!(pool_size_code(1280, 720), POOL_SIZE_BYTES.to_vec());
+        let c = pool_size_code(3840, 2160);
+        assert_eq!(c.len(), POOL_SIZE_BYTES.len());
+        assert_eq!(u32::from_le_bytes(c[1..5].try_into().unwrap()), 4 * 0x5200000);
+        assert_eq!(u32::from_le_bytes(c[6..10].try_into().unwrap()), 4 * 0x4000000);
+        let c = pool_size_code(7680, 4320);
+        assert_eq!(u32::from_le_bytes(c[1..5].try_into().unwrap()), 16 * 0x5200000);
+    }
+}

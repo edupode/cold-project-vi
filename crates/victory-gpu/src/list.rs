@@ -1023,6 +1023,62 @@ fn unlike(dst: This, src: This) -> bool {
 #[cfg(windows)]
 pub(crate) static SELF_COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Title texture copies whose box reached past the destination's edges,
+/// clipped to them or (nothing left) left out ([`clip_box`]), since the start.
+#[cfg(windows)]
+pub(crate) static CLIPPED_COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// What [`clip_box`] found.
+#[cfg(windows)]
+enum Clip {
+    /// Inside the destination as it is.
+    Fits,
+    /// Clipped to the destination's edges.
+    To(windows::Win32::Graphics::Direct3D12::D3D12_BOX),
+    /// Nothing of it lands inside.
+    Outside,
+}
+
+/// A copy's source box `b` landing at (`x`, `y`) in subresource `sub` of a
+/// texture described by `d`, clipped to that subresource's width and height.
+#[cfg(windows)]
+fn clip_box(d: &windows::Win32::Graphics::Direct3D12::D3D12_RESOURCE_DESC, sub: u32, x: u32, y: u32, b: windows::Win32::Graphics::Direct3D12::D3D12_BOX) -> Clip {
+    let level = sub % u32::from(d.MipLevels).max(1);
+    let (w, h) = (u32::try_from(d.Width >> level).unwrap_or(u32::MAX).max(1), (d.Height >> level).max(1));
+    clip_to(w, h, x, y, b)
+}
+
+/// [`clip_box`] for a subresource `w` x `h`.
+#[cfg(windows)]
+fn clip_to(w: u32, h: u32, x: u32, y: u32, b: windows::Win32::Graphics::Direct3D12::D3D12_BOX) -> Clip {
+    if b.right <= b.left || b.bottom <= b.top || b.right - b.left <= w.saturating_sub(x) && b.bottom - b.top <= h.saturating_sub(y) {
+        return Clip::Fits;
+    }
+    if x >= w || y >= h {
+        return Clip::Outside;
+    }
+    let mut c = b;
+    c.right = c.right.min(c.left + (w - x));
+    c.bottom = c.bottom.min(c.top + (h - y));
+    Clip::To(c)
+}
+
+#[cfg(all(test, windows))]
+mod clip_tests {
+    use super::{Clip, clip_to};
+    use windows::Win32::Graphics::Direct3D12::D3D12_BOX;
+
+    #[test]
+    fn a_box_past_the_edges_is_clipped() {
+        let b = D3D12_BOX { left: 0, top: 0, front: 0, right: 984, bottom: 1300, back: 1 };
+        assert!(matches!(clip_to(1707, 1067, 0, 0, b), Clip::To(c) if c.right == 984 && c.bottom == 1067));
+        assert!(matches!(clip_to(1707, 1300, 0, 0, b), Clip::Fits));
+        assert!(matches!(clip_to(1707, 1067, 0, 1067, b), Clip::Outside));
+        let b = D3D12_BOX { left: 100, top: 50, front: 0, right: 300, bottom: 250, back: 1 };
+        assert!(matches!(clip_to(150, 1000, 10, 0, b), Clip::To(c) if c.right == 240 && c.bottom == 250));
+    }
+}
+
 extern "system" fn copy_resource(this: This, dst: This, src: This) {
     #[cfg(windows)]
     {
@@ -1297,6 +1353,32 @@ extern "system" fn copy_texture_region(
         let mut to_location = dst;
         to_location.resource = to.as_raw().cast_const().cast();
         let host_box = (!source_box.is_null()).then(|| source_box.cast::<D3D12_BOX>());
+        // A box that reaches past the destination's edges is clipped to them: with an output above
+        // 1080p (VICTORY_OUTPUT) the title copied a 984x1300 region into a 1707x1067 texture, and
+        // the invalid copy cost the whole list and the device (4K and 8K runs, 1 Dec 2026).
+        let clipped = match host_box {
+            // SAFETY: a live texture; the box is the title's (same layout).
+            Some(b) if dst.kind != FOOTPRINT => {
+                let d = unsafe { to.GetDesc() };
+                clip_box(&d, dst.footprint.offset as u32, x, y, unsafe { *b })
+            }
+            _ => Clip::Fits,
+        };
+        let clipped_box;
+        let host_box = match clipped {
+            Clip::Fits => host_box,
+            Clip::Outside => {
+                CLIPPED_COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                return;
+            }
+            Clip::To(b) => {
+                if CLIPPED_COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+                    tracing::warn!(at = ?(x, y), right = b.right, bottom = b.bottom, "a title texture copy past its destination's edges was clipped to them");
+                }
+                clipped_box = b;
+                Some(&raw const clipped_box)
+            }
+        };
         #[cfg(feature = "diagnostics")]
         {
             let text = || {

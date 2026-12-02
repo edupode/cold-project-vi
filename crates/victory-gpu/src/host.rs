@@ -10942,9 +10942,17 @@ impl Host {
             } else {
                 crate::popwatch::take(&self.device, list, texture)
             };
-            p.panel.draw(self, copy, &back, (width, height), format);
-            p.notice.draw(self, copy, &back, (width, height), format);
-            p.menu.draw(self, copy, &back, (width, height), format);
+            // The overlays fit the back buffer, which can be smaller than the frame: an output above the
+            // window's size (VICTORY_OUTPUT 3840x2160 in a 1707x1067 window at 150 % scaling) had the stats
+            // panel copied 984x1300 into it, and the invalid copy stopped the game (1 Dec 2026).
+            let shown = {
+                // (A live resource, inside the block's `unsafe`.)
+                let desc = back.GetDesc();
+                (width.min(u32::try_from(desc.Width).unwrap_or(u32::MAX)), height.min(desc.Height))
+            };
+            p.panel.draw(self, copy, &back, shown, format);
+            p.notice.draw(self, copy, &back, shown, format);
+            p.menu.draw(self, copy, &back, shown, format);
             #[cfg(not(feature = "diagnostics"))]
             let _ = frame;
             // `VICTORY_VI_FRAMEGEN=1`: the frame kept, and the one halfway to it from the last drawn
