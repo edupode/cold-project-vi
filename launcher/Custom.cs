@@ -404,10 +404,18 @@ namespace VIctoryLauncher
                 Theme.Ui(9f), Theme.Soft, Theme.Back, X, y, W);
             page.Controls.Add(baseIntro);
             y += baseIntro.Height + 10;
+            // Under Wine: which switches the engine sets by itself there, left out below (Linux.cs).
+            var wineNote = WineCustomNote();
+            if (wineNote != null)
+            {
+                var wl = Kit.Text(wineNote, Theme.Ui(9f), Theme.Cyan, Theme.Back, X, y, W);
+                page.Controls.Add(wl);
+                y += wl.Height + 10;
+            }
             var baseCard = new RoundCard { Location = new Point(X, y), Width = W };
             int by = 10;
             const int boxW = 330, whatX = 360;
-            foreach (var f in Flags.Base)
+            foreach (var f in Flags.Base.Where(f => !Wine.Forces(f.Key)))
             {
                 var flag = f;
                 var what = L(f.What[0], f.What[1], f.What[2]);
@@ -453,7 +461,7 @@ namespace VIctoryLauncher
             var card = new RoundCard { Location = new Point(X, y), Width = W };
             int cy = 10;
             const int nameW = 290, ctlX = 318, noteX = 540;
-            foreach (var f in Flags.All)
+            foreach (var f in Flags.All.Where(f => !Wine.Forces(f.Key)))
             {
                 var flag = f;
                 var tag = f.Level == 0 ? "\u2605 " : f.Level == 1 ? "\u25CB " : "\u26A0 ";

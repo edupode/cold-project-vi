@@ -57,7 +57,8 @@ namespace VIctoryLauncher
                 // (launcher.ini as it was, also after the form is gone: closing it saves its settings.)
                 var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VIctory", "launcher.ini");
                 byte[] kept = File.Exists(ini) ? File.ReadAllBytes(ini) : null;
-                try { using (var form = new LauncherForm()) form.PrintEnvs(args[printEnv + 1]); }
+                // (`--generic`: for a PC of no particular make, not this one: the Linux package's modes, Linux.cs.)
+                try { using (var form = new LauncherForm()) { if (args.Contains("--generic")) form.GenericHardware(); form.PrintEnvs(args[printEnv + 1]); } }
                 finally { try { if (kept != null) File.WriteAllBytes(ini, kept); } catch (Exception) { } }
                 return 0;
             }
@@ -413,7 +414,7 @@ namespace VIctoryLauncher
             // Once the window is up: the notices of new things to try (Hardware.cs).
             var later = new System.Windows.Forms.Timer { Interval = 1500 };
             // First what changed in this version (once), then older copies of the launcher to remove, then the notices.
-            later.Tick += (s, a) => { later.Stop(); later.Dispose(); ShowWhatsNewOnce(); CleanupOldLaunchers(); if (!setupBusy) ShowNotices(); };
+            later.Tick += (s, a) => { later.Stop(); later.Dispose(); ShowWhatsNewOnce(); ShowWineNoteOnce(); CleanupOldLaunchers(); if (!setupBusy) ShowNotices(); };
             later.Start();
             StartUpdates();
             StartHardwareShare();
@@ -2025,7 +2026,9 @@ namespace VIctoryLauncher
             fact(L("Video memory", "Memoria de video", "Mémoire vidéo"), string.Format("{0:0} GB", vramGb), vramGb >= 10 ? Theme.Muted : Theme.Warn);
             fact("RAM", string.Format("{0:0} GB", ramGb), ramGb >= 24 ? Theme.Muted : Theme.Warn);
             var rb = RebarText();
-            fact("Resizable BAR", rb.StartsWith("ReBAR ") ? rb.Substring(6) : rb, rebar ? Theme.Muted : Theme.Warn);
+            // Under Wine Resizable BAR is not seen from here: what runs the launcher instead (Linux.cs).
+            if (Wine.Here) fact("Linux", Wine.Runner + " · Wine " + Wine.Version, Theme.Cyan);
+            else fact("Resizable BAR", rb.StartsWith("ReBAR ") ? rb.Substring(6) : rb, rebar ? Theme.Muted : Theme.Warn);
             var fgText = FrameGenChip();
             foreach (var pre in new[] { "Frame gen ", "Geracao de frames " }) if (fgText.StartsWith(pre)) fgText = fgText.Substring(pre.Length);
             fact(L("Frame generation", "Geracao de frames", "Génération d'images"), fgText, Theme.Muted);
@@ -2091,7 +2094,7 @@ namespace VIctoryLauncher
                         barRead = true;
                         if (bar >= 1024) rebarBios = true;
                     }
-                    canSmooth = Regex.IsMatch(gpuName, @"RTX\s*(40|50)\d\d");
+                    canSmooth = !Wine.Here && Regex.IsMatch(gpuName, @"RTX\s*(40|50)\d\d");
             rtxFrameGen = canSmooth && (FgChoice == "auto" || FgChoice == "smooth");
                 }
                 var mem = new Microsoft.VisualBasic.Devices.ComputerInfo();
@@ -2199,7 +2202,7 @@ namespace VIctoryLauncher
         Dictionary<string, string> Environment2()
         {
             // The AMD fork reads its own switches (Hardware.cs).
-            if (UseAmdEngine) return AmdEnvironment();
+            if (UseAmdEngine) { var amd = AmdEnvironment(); Wine.Apply(amd); return amd; }
             var e = new Dictionary<string, string>();
             Action<string, string> set = (k, v) => e[k] = v;
             set("VICTORY_GAME_DIR", gameBox.Text.Trim());
@@ -2455,6 +2458,8 @@ namespace VIctoryLauncher
             if (!e.ContainsKey("VICTORY_PANEL")) set("VICTORY_PANEL", "0");
             ApplyMenuFile(e);
             ApplyTestEnv(e);
+            // Under Wine: what the engine sets there by itself (wine.rs), so the log and F1 say the same (Linux.cs).
+            Wine.Apply(e);
             return e;
         }
 

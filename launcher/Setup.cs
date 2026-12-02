@@ -640,6 +640,8 @@ namespace VIctoryLauncher
                     return err == null;
                 },
             });
+            // Under Wine (Linux, Steam Deck): only the engine, the game folder and the shaders (Linux.cs).
+            WineSteps();
         }
 
         // ---------------------------------------------------------------- running steps
@@ -1092,10 +1094,12 @@ namespace VIctoryLauncher
         bool FindGame()
         {
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var places = new List<string> {
+            // Under Wine: the folder linux/play.sh was given and the Linux home's folders first (Linux.cs).
+            var places = Wine.GamePlaces().ToList();
+            places.AddRange(new List<string> {
                 Path.Combine(home, "Downloads"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Path.Combine(home, "Games"),
-            };
+            });
             // External disks too: a USB drive often answers as removable, and players keep the 150 GB dump there.
             foreach (var d in DriveInfo.GetDrives())
                 if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady) { places.Add(d.RootDirectory.FullName); places.Add(Path.Combine(d.RootDirectory.FullName, "Games")); }
@@ -1131,6 +1135,9 @@ namespace VIctoryLauncher
         static List<string> IndexedGameExes()
         {
             var found = new List<string>();
+            // Under Wine there is no Windows Search, and Wine Mono's OleDbConnection is not implemented: its finalizer
+            // throws on the GC's thread, outside any catch, and the launcher ended at its first start (Linux.cs).
+            if (Wine.Here) return found;
             try
             {
                 using (var c = new System.Data.OleDb.OleDbConnection("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';"))
@@ -1584,7 +1591,7 @@ namespace VIctoryLauncher
         // before anything was read (a Radeon showed "ReBAR Off" until `victory gpu` answered, then the warning went).
         bool RebarMissing()
         {
-            if (rebar || rebarBios || ReadSetting("rebar_ack") == "1" || integratedOnly || RebarCardSupport() == 0) return false;
+            if (Wine.Here || rebar || rebarBios || ReadSetting("rebar_ack") == "1" || integratedOnly || RebarCardSupport() == 0) return false;
             // NVIDIA: nvidia-smi's BAR1 was read and says 256 MB, and D3D12 does not offer it either.
             if (hasNvidia && barRead) return rebarHeap != 1;
             // Other cards: D3D12 knows GPU upload heaps (a Windows new enough to say) and says no.

@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/VRAM-6--8%20Go%20sur%2012-ffc371?style=flat-square" alt="VRAM"/>
   <img src="https://img.shields.io/badge/RAM-~20%20Go-ffc371?style=flat-square" alt="RAM"/>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows" alt="Windows"/>
+  <img src="https://img.shields.io/badge/Linux-Proton%20%7C%20Steam%20Deck-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux, Steam Deck"/>
   <img src="https://img.shields.io/badge/GPU-NVIDIA%20%7C%20AMD%20%7C%20Intel-76B900?style=flat-square" alt="NVIDIA, AMD, Intel"/>
   <img src="https://img.shields.io/badge/F8-cheats%20%7C%20mods-845ec2?style=flat-square" alt="F8 cheats and mods"/>
   <img src="https://img.shields.io/badge/licence-GPL--3.0-845ec2?style=flat-square" alt="GPL-3.0"/>
@@ -240,6 +241,8 @@ une preuve, une vidéo).
 
 **[Releases](https://github.com/felicienradio/cold-project-vi/releases/latest)** : prenez `VI-Setup-<version>.exe` et lancez-le.
 
+**Linux et Steam Deck :** prenez plutôt `VIctory-Linux-<version>-x86_64.AppImage` (ou le `.tar.gz`) ; voir [Linux et Steam Deck](#linux-et-steam-deck).
+
 - **Une seule demande administrateur au début.** Ensuite l'installateur fait le reste en arrière-plan :
   - le mode d'alimentation ;
   - la mémoire virtuelle ;
@@ -357,6 +360,47 @@ Le launcher est en anglais par défaut, avec le **portugais** et le **français*
      - **Discord :** envoyez le zip dans le salon **« Send bugs here please »** sur [Discord](https://discord.gg/648WEXCAsZ).
 
   Le launcher n'envoie rien lui-même.
+
+## Linux et Steam Deck
+
+Il n'y a pas de version native du moteur pour Linux : il est en Direct3D 12 et en API Windows de bout en bout. Chaque
+version a un paquet Linux, en **AppImage** (`VIctory-Linux-<version>-x86_64.AppImage`), **`.tar.gz`** ou **`.zip`** :
+les mêmes programmes Windows, **Julia's Launcher pour Linux** (une fenêtre native, d'edupode) et `play.sh`, qui lance le
+moteur avec **Proton ou Wine** et **vkd3d-proton** comme Direct3D 12. Son guide, [linux/README.md](linux/README.md) (en
+anglais), donne les détails.
+
+**Il te faut :** ta propre copie du jeu, obtenue légalement ; **Proton 9 ou plus récent** (celui de Steam, GE-Proton
+ou proton-cachyos), ou Wine 9+ avec vkd3d-proton ; un pilote Vulkan récent (Mesa pour AMD/Intel, le pilote NVIDIA) ;
+la même carte et la même RAM que sous Windows ; `vm.max_map_count` à 1048576 (SteamOS, Fedora, Arch et CachyOS l'ont
+déjà) ; Python 3 avec Tkinter pour la fenêtre du launcher (sinon, des fenêtres zenity).
+
+```sh
+chmod +x VIctory-Linux-*.AppImage && ./VIctory-Linux-*.AppImage   # Julia's Launcher pour Linux
+# ou, depuis le tar.gz :
+tar -xzf VIctory-Linux-*.tar.gz -C ~/Games && cd ~/Games/VIctory-Linux-*
+./play.sh --check                                # ce qui a été trouvé, ce qui manque
+./play.sh                                        # Julia's Launcher pour Linux
+./play.sh --mode UltraLow --game /chemin/du/jeu  # le jeu directement
+```
+
+- **Julia's Launcher pour Linux** : le dossier du jeu (vérifié comme sous Windows), le mode avec la version 1/2 et
+  Personnalisé, la taille de sortie, la génération d'images (VIctory 2X-4X, NVIDIA Smooth Motion du pilote Linux), la
+  triche F8, Proton/Wine (automatique ou au choix), le log de la session, Discord et les crédits. Il utilise les modes
+  du launcher Windows et lance le jeu par `play.sh`.
+- `play.sh` trouve Proton tout seul (d'abord proton-cachyos, puis GE-Proton et Proton) et garde tout dans
+  `~/.local/share/victory-linux` : son propre préfixe, les logs et le cache de shaders.
+- Le moteur détecte Wine tout seul et utilise les réglages rapides et sûrs là-bas (mesurés par un testeur Linux sur
+  une RX 9070 XT avec proton-cachyos).
+- La fenêtre du launcher Windows ne s'est pas ouverte sous Wine Mono lors de notre test : sous Linux, utilise Julia's
+  Launcher pour Linux.
+- **Steam Deck (mode Jeu) :** ajoute l'AppImage (ou `play.sh`) comme jeu non-Steam, sans outil de compatibilité : ce
+  sont des programmes Linux et ils choisissent Proton eux-mêmes. Commence par Ultra bas.
+- **Limites connues :** plus lent que Windows sur le même PC (la gestion de la mémoire passe par Wine) ; saccades les
+  premières minutes pendant que vkd3d-proton fait son cache ; Smooth Motion par le pilote Windows, AMD Fluid Motion
+  Frames et NVSmooth30 sont des fonctions du pilote Windows. Le support Linux est nouveau et pas encore testé par nous
+  sur un vrai GPU ni sur une Deck : envoie tes logs.
+- Idées reprises, avec nos remerciements, de [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) (lobomfz), le
+  fork pensé pour Linux, et de [xmem-launcher](https://github.com/k-qno1/xmem-launcher) (k-qno1).
 
 ## Quels PC peuvent jouer
 

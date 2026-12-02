@@ -221,7 +221,7 @@ namespace VIctoryLauncher
         // when the release brought it), else VIctory's own (VICTORY_VI_FRAMEGEN, any card; this
         // repository's engine only, the AMD engine does not have it yet).
         // (Picked by hand only since 0.3.49: Automatic on an RTX 20/30 is DLSS Frame Generation, DlssFgHere.)
-        bool NvSmoothHere { get { return rtx30 && File.Exists(NvSmoothDll) && FgChoice == "nvsmooth30"; } }
+        bool NvSmoothHere { get { return !Wine.Here && rtx30 && File.Exists(NvSmoothDll) && FgChoice == "nvsmooth30"; } }
         // A GTX (NVIDIA without RTX: no DLSS, no driver frame generation): VIctory's own at 4X is its automatic one, with
         // the switch (off until turned on: more games ended with it on GTX cards), from 0.3.49 (4X: 17.6 FPS rendered, 70.4 shown, clean, on an RTX).
         bool GtxCard { get { return hasNvidia && !anyRtx && !integratedOnly; } }
@@ -230,7 +230,7 @@ namespace VIctoryLauncher
         // AMD Fluid Motion Frames (the Radeon driver's, AmdFluidMotion.cs): Automatic on a Radeon from 0.3.38, in place of
         // VIctory 2X, which stays a choice. In the reports of 29/11/2026 6 of 13 Radeon games with VIctory 2X ended with the
         // card removed (RX 6700 XT, 1-5 FPS while shaders were still made), 19 of 90 without it. Either engine.
-        bool AfmfHere { get { return hasRadeon && !hasNvidia && (FgChoice == "auto" || FgChoice == "afmf"); } }
+        bool AfmfHere { get { return !Wine.Here && hasRadeon && !hasNvidia && (FgChoice == "auto" || FgChoice == "afmf"); } }
         // The NVIDIA fork's frame generation, in this repository's engine (`victory run` with the switches
         // `victory play` sets: VendorFrameGen): DLSS Frame Generation on an RTX (RTX 20/30 through MFG Unlocker),
         // AMD FSR 3 on any card of its own memory.
