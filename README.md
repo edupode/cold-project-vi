@@ -257,7 +257,7 @@ Points past 50 are our estimate (PortWatch counts them only with proof, a video)
 
 **[Releases](https://github.com/felicienradio/cold-project-vi/releases/latest)**: get `VI-Setup-<version>.exe` and run it.
 
-**Linux and Steam Deck:** get `VIctory-Linux-<version>.zip` instead; see [Linux and Steam Deck](#linux-and-steam-deck).
+**Linux and Steam Deck:** get `VIctory-Linux-<version>-x86_64.AppImage` (or the `.tar.gz`) instead; see [Linux and Steam Deck](#linux-and-steam-deck).
 
 [Is it safe?](docs/SAFETY.md) · [Code signing policy](docs/CODE-SIGNING-POLICY.md) · [Privacy](docs/CODE-SIGNING-POLICY.md#privacy)
 
@@ -372,34 +372,41 @@ English by default, **Português** and **Français** in the side bar; this page 
 
 ## Linux and Steam Deck
 
-There is no native Linux build: the engine is Direct3D 12 and Windows APIs throughout. The release's
-**`VIctory-Linux-<version>.zip`** holds the same Windows programs and a script, `play.sh`, that runs them through
-**Proton or Wine** with **vkd3d-proton** as the Direct3D 12. Its guide, [linux/README.md](linux/README.md), has the
-details.
+There is no native Linux build of the engine: it is Direct3D 12 and Windows APIs throughout. Each release has a Linux
+package, as an **AppImage** (`VIctory-Linux-<version>-x86_64.AppImage`), a **`.tar.gz`** or a **`.zip`**: the same
+Windows programs, **Julia's Launcher for Linux** (a native window, by edupode) and `play.sh`, which runs the engine
+through **Proton or Wine** with **vkd3d-proton** as the Direct3D 12. Its guide, [linux/README.md](linux/README.md), has
+the details.
 
 **You need:** your own legally obtained copy of the game; **Proton 9 or newer** (Steam's, GE-Proton or proton-cachyos),
 or Wine 9+ with vkd3d-proton; a recent Vulkan driver (Mesa for AMD/Intel, NVIDIA's own driver); the same card and
-RAM as on Windows; `vm.max_map_count` of 1048576 (SteamOS, Fedora, Arch and CachyOS already have it).
+RAM as on Windows; `vm.max_map_count` of 1048576 (SteamOS, Fedora, Arch and CachyOS already have it); Python 3 with
+Tkinter for the launcher's window (zenity dialogs otherwise).
 
 ```sh
-unzip VIctory-Linux-*.zip -d ~/Games/victory && cd ~/Games/victory
+chmod +x VIctory-Linux-*.AppImage && ./VIctory-Linux-*.AppImage   # Julia's Launcher for Linux
+# or, from the tar.gz:
+tar -xzf VIctory-Linux-*.tar.gz -C ~/Games && cd ~/Games/VIctory-Linux-*
 ./play.sh --check                                # what was found, what is missing
-./play.sh                                        # Julia's Launcher, under Wine Mono
-./play.sh --mode UltraLow --game /path/to/game   # no launcher window (Steam Deck: start here)
+./play.sh                                        # Julia's Launcher for Linux
+./play.sh --mode UltraLow --game /path/to/game   # the game straight away
 ```
 
+- **Julia's Launcher for Linux**: your game folder (checked as on Windows), the mode with version 1/2 and Custom, the
+  output size, frame generation (VIctory 2X-4X, NVIDIA Smooth Motion on the Linux driver), the F8 cheats, Proton/Wine
+  (automatic or your pick), the session's log, Discord and the credits. It uses the Windows launcher's modes and
+  starts the game through `play.sh`.
 - `play.sh` finds Proton by itself (proton-cachyos first, then GE-Proton, Proton) and keeps everything in
   `~/.local/share/victory-linux`: its own prefix, logs and shader cache.
 - The engine finds Wine by itself and uses the settings that are fast and safe there (measured by a Linux tester on
-  an RX 9070 XT with proton-cachyos). Under Wine the launcher does not offer the switches that broke there and skips
-  the Windows-only Setup steps.
-- In our first Wine test (Wine 9.0, Wine Mono 8.1) the launcher's window **did not open** (its settings did): play
-  with `--mode`, or try `./play.sh --dotnet` once (Microsoft's .NET in place of Wine Mono, untested).
-- **Steam Deck (Game Mode):** add `play.sh` as a non-Steam game, launch options
-  `--mode UltraLow --game /home/deck/path/to/game`, no compatibility tool (the script picks Proton itself).
+  an RX 9070 XT with proton-cachyos).
+- The Windows launcher's window did not open under Wine Mono in our test: on Linux use Julia's Launcher for Linux.
+- **Steam Deck (Game Mode):** add the AppImage (or `play.sh`) as a non-Steam game, with no compatibility tool: these
+  are Linux programs and pick Proton themselves. Start with Ultra Low.
 - **Known limits:** slower than Windows on the same PC (memory bookkeeping goes through Wine); stutters the first
-  minutes while vkd3d-proton builds its cache; Smooth Motion, AMD Fluid Motion Frames and NVSmooth30 are Windows
-  driver features and are off. Linux support is new and not yet tested by us on a Deck: send your logs.
+  minutes while vkd3d-proton builds its cache; Smooth Motion through the Windows driver, AMD Fluid Motion Frames and
+  NVSmooth30 are Windows driver features. Linux support is new and not yet tested by us on a real GPU or a Deck:
+  send your logs.
 - Ideas taken, with thanks, from [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) (lobomfz), the Linux-first
   fork, and [xmem-launcher](https://github.com/k-qno1/xmem-launcher) (k-qno1).
 

@@ -3,7 +3,7 @@
 # through Proton or Wine, with vkd3d-proton as the D3D12. Nothing is installed outside this script's data folder
 # (default ~/.local/share/victory-linux): its own Wine prefix, logs and shader caches.
 #
-#   ./play.sh                       Julia's Launcher (its window, under Wine Mono)
+#   ./play.sh                       Julia's Launcher for Linux (julia-launcher.py: a native window, no Wine)
 #   ./play.sh --mode UltraLow       the game straight away with a mode's settings, no launcher window
 #   ./play.sh --check               what this PC has (runner, Vulkan, limits), nothing started
 #   ./play.sh --help                every option
@@ -32,12 +32,16 @@ usage() {
   cat <<'EOF'
 Usage: play.sh [options]
 
-What to start (default: Julia's Launcher):
+What to start (default: Julia's Launcher for Linux, the native window beside this script):
   --mode NAME        the game straight away, no launcher window: Recommended, Fastest, Sharp, ModestPC, UltraLow
+  --windows-launcher the Windows Julia's Launcher under Wine Mono (its window did not draw in our test)
   --version 1|2      the mode's version (default 2: smoother)
   --console NAME     with --mode: series-s (default, as the launcher) or series-x (the game's own higher outputs,
                      more memory)
   --game PATH        your game folder (or its executable); remembered for the next time
+  --output SIZE      with --mode: 720p, 1080p (default: the mode's), 1440p or 2160p
+  --framegen WHAT    with --mode: off, vi2, vi3, vi4 (VIctory's own 2X-4X) or smooth (NVIDIA Linux driver)
+  --cheats on|off    with --mode: the F8 cheats (Xbox Game Trainer by edupode) in the mods folder (default on)
   --list-modes       the modes and what they are for
   --check            what this PC has (runner, Vulkan, memory map limit); nothing is started
 
@@ -74,8 +78,9 @@ EOF
 }
 
 # ------------------------------------------------------------------------------------------------ options
-MODE=""; VERSION=2; GAME=""; RUNNER=""; USE_UMU=1; DO_CHECK=0; DO_DOTNET=0; DO_WINECFG=0; NVAPI=0; SMOOTH=0
+MODE=""; VERSION=2; GAME=""; RUNNER=""; USE_UMU=1; DO_CHECK=0; DO_DOTNET=0; DO_WINECFG=0; NVAPI=0; SMOOTH=0; WINDOWS_LAUNCHER=0; ARGC=$#
 ENV_FROM=auto; DEBUG=0; LIST_RUNNERS=0; CONSOLE=series-s; MANGO=0; GAMESCOPE=""
+OUTPUT=""; FRAMEGEN=""; CHEATS=on
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) MODE="${2:-}"; shift 2 ;;
@@ -85,12 +90,16 @@ while [ $# -gt 0 ]; do
     --prefix) DATA="${2:-}"; shift 2 ;;
     --env-from) ENV_FROM="${2:-}"; shift 2 ;;
     --console) CONSOLE="${2:-}"; shift 2 ;;
+    --output) OUTPUT="${2:-}"; shift 2 ;;
+    --framegen) FRAMEGEN="${2:-}"; shift 2 ;;
+    --cheats) CHEATS="${2:-}"; shift 2 ;;
     --gamescope) GAMESCOPE="${2:-}"; shift 2 ;;
     --mangohud) MANGO=1; shift ;;
     --no-umu) USE_UMU=0; shift ;;
     --check) DO_CHECK=1; shift ;;
     --dotnet) DO_DOTNET=1; shift ;;
     --winecfg) DO_WINECFG=1; shift ;;
+    --windows-launcher) WINDOWS_LAUNCHER=1; shift ;;
     --nvapi) NVAPI=1; shift ;;
     --smooth-motion) SMOOTH=1; shift ;;
     --debug) DEBUG=1; shift ;;
@@ -103,6 +112,9 @@ done
 case "$VERSION" in 1|2) ;; *) die "--version is 1 or 2" ;; esac
 case "$ENV_FROM" in auto|launcher|package) ;; *) die "--env-from is auto, launcher or package" ;; esac
 case "$CONSOLE" in series-s|series-x) ;; *) die "--console is series-s or series-x" ;; esac
+case "$OUTPUT" in ""|720p|1080p|1440p|2160p) ;; *) die "--output is 720p, 1080p, 1440p or 2160p" ;; esac
+case "$FRAMEGEN" in ""|off|vi2|vi3|vi4|smooth) ;; *) die "--framegen is off, vi2, vi3, vi4 or smooth" ;; esac
+case "$CHEATS" in on|off) ;; *) die "--cheats is on or off" ;; esac
 if [ -n "$GAMESCOPE" ] && ! command -v gamescope >/dev/null; then die "--gamescope: gamescope is not installed."; fi
 if [ -n "$MODE" ]; then
   ok=0; for m in "${MODES[@]}"; do [ "${m,,}" = "${MODE,,}" ] && MODE="$m" && ok=1; done
@@ -161,8 +173,9 @@ proton_major() {
 }
 
 if [ $LIST_RUNNERS = 1 ]; then
-  find_protons | while read -r p; do echo "proton  $(proton_version "$p")  $p"; done
-  command -v wine >/dev/null && echo "wine    $(wine --version 2>/dev/null)  $(command -v wine)"
+  # Tab-separated (kind, version, path): Julia's Launcher for Linux reads this list.
+  find_protons | while read -r p; do printf 'proton\t%s\t%s\n' "$(proton_version "$p")" "$p"; done
+  command -v wine >/dev/null && printf 'wine\t%s\t%s\n' "$(wine --version 2>/dev/null)" "$(command -v wine)"
   command -v umu-run >/dev/null && echo "(umu-run found: Protons run in the Steam Runtime through it)"
   exit 0
 fi
@@ -347,6 +360,41 @@ game_exe() {
   find "$1" -maxdepth 1 -type f -iname '*.exe' -printf '%s\t%p\n' 2>/dev/null | sort -nr | head -n1 | cut -f2
 }
 
+# The Play page's choices over the mode's settings, as Julia's Launcher makes them (Environment2): output size,
+# frame generation, the F8 cheats.
+apply_choices() {
+  case "$OUTPUT" in
+    1080p) export VICTORY_DISPLAY_MODE=1920x1080 ;;
+    1440p) export VICTORY_DISPLAY_MODE=2560x1440 ;;
+    2160p) export VICTORY_DISPLAY_MODE=3840x2160 ;;
+    720p)
+      # Never a 1280x720 display mode (the game stops on it): a 1080p screen, the world drawn at 720p at most.
+      export VICTORY_DISPLAY_MODE=1920x1080
+      export VICTORY_RENDER_SCALE="$(awk -v s="${VICTORY_RENDER_SCALE:-1}" 'BEGIN { if (s <= 0 || s > 0.6666667) s = 0.6666667; print s }')"
+      export VICTORY_OWN_UPSCALER=1 ;;
+  esac
+  case "$FRAMEGEN" in
+    off|smooth)
+      unset VICTORY_VI_FRAMEGEN VICTORY_VI_FRAMEGEN_X
+      export VICTORY_MENU_FRAMEGEN=0 VICTORY_MENU_FG_TYPE=auto VICTORY_PANEL_FRAMEGEN=OFF
+      if [ "$FRAMEGEN" = smooth ]; then export NVPRESENT_ENABLE_SMOOTH_MOTION=1 VICTORY_PANEL_FRAMEGEN="SMOOTH MOTION"; fi ;;
+    vi2|vi3|vi4)
+      local x="${FRAMEGEN#vi}"
+      export VICTORY_VI_FRAMEGEN=1 VICTORY_VI_FRAMEGEN_X="$x" VICTORY_MENU_FRAMEGEN="$x" VICTORY_MENU_FG_TYPE=vi VICTORY_PANEL_FRAMEGEN="VI ${x}X" ;;
+  esac
+  # The cheats DLL in this data folder's mods (never beside the engine: the package may be read-only, an AppImage).
+  local dll="" mods="$DATA/mods"
+  for d in "$HERE/victory_cheats.dll" "$BIN/victory_cheats.dll"; do [ -f "$d" ] && { dll="$d"; break; }; done
+  mkdir -p "$mods"
+  if [ "$CHEATS" = on ] && [ -n "$dll" ]; then
+    cmp -s "$dll" "$mods/victory_cheats.dll" || cp -f "$dll" "$mods/victory_cheats.dll"
+  else
+    rm -f "$mods/victory_cheats.dll"
+    [ "$CHEATS" = on ] && warn "The F8 cheats' DLL is not in this package: the game runs without them."
+  fi
+  export VICTORY_MODS_DIR="$(winpath "$mods")"
+}
+
 play_mode() {
   local game_dir exe env_file="" from envdir stamp log code round
   [ -n "$GAME" ] || { [ -f "$DATA/game-dir" ] && GAME="$(cat "$DATA/game-dir")"; }
@@ -404,6 +452,7 @@ play_mode() {
     n=$(( n * 3 / 4 < n - 4 ? n * 3 / 4 : n - 4 )); n=$(( n < 2 ? 2 : n > 24 ? 24 : n ))
     export VICTORY_WIDE_THREADS="$n"
   fi
+  apply_choices
   for k in "${!mine[@]}"; do export "$k=${mine[$k]}"; done
 
   stamp="$(date +%Y%m%d-%H%M%S)"
@@ -429,6 +478,10 @@ play_mode() {
 
 # ------------------------------------------------------------------------------------------------ main
 if [ $DO_CHECK = 1 ]; then check_system; exit $?; fi
+# Nothing asked: the native launcher (it calls this script back with --mode). Without python3 the Windows one.
+if [ "$ARGC" -eq 0 ] && [ -f "$HERE/julia-launcher.py" ] && command -v python3 >/dev/null; then
+  exec python3 "$HERE/julia-launcher.py"
+fi
 [ -n "$BIN" ] || die "victory.exe was not found beside this script or one folder up: unpack the whole Linux package."
 check_maps >/dev/null || true
 export_runner_env

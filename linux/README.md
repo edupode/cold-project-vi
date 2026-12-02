@@ -1,8 +1,9 @@
 # VIctory on Linux and Steam Deck
 
 VIctory and Julia's Launcher are Windows programs: the engine is built on Direct3D 12 and Windows APIs throughout,
-so there is no native Linux build. The Linux package holds **the same programs as the Windows release** and a script,
-`play.sh`, that runs them through **Proton or Wine**, with **vkd3d-proton** as the Direct3D 12.
+so there is no native Linux build of them. The Linux package holds **the same programs as the Windows release**,
+**Julia's Launcher for Linux** (a native window) and a script, `play.sh`, that runs the engine through **Proton or
+Wine**, with **vkd3d-proton** as the Direct3D 12.
 
 You need your **own legally obtained copy** of the game. This package holds no game files and does not help to get
 any (see [LEGAL.md](../LEGAL.md)).
@@ -29,75 +30,93 @@ any (see [LEGAL.md](../LEGAL.md)).
 
 ## Starting
 
+There are three downloads with the same programs inside; take one:
+
+- **`VIctory-Linux-<version>-x86_64.AppImage`**: one file. `chmod +x` it and open it (or double-click it in your file
+  manager).
+- **`VIctory-Linux-<version>.tar.gz`** or **`.zip`**: a folder.
+
 ```sh
-unzip VIctory-Linux-*.zip -d ~/Games/victory     # any folder
-cd ~/Games/victory
-chmod +x play.sh
+tar -xzf VIctory-Linux-*.tar.gz -C ~/Games       # or: unzip VIctory-Linux-*.zip -d ~/Games/victory
+cd ~/Games/VIctory-Linux-*
 ./play.sh --check        # the Proton/Wine found, Vulkan, the memory map limit
-./play.sh                # Julia's Launcher (its window may not open yet: see below)
-./play.sh --mode UltraLow --game /path/to/your/game   # the game without the launcher
+./play.sh                # Julia's Launcher for Linux
 ```
 
-`play.sh` picks a runner by itself: proton-cachyos first (what the Linux tests ran on), then GE-Proton, Proton
-Experimental, the newest Proton, then the system's Wine. `--runner <folder or wine>` picks one yourself and
-`--list-runners` shows what was found. With [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)
-installed, Proton runs inside Steam's runtime through `umu-run` (`--no-umu` turns that off).
+### Julia's Launcher for Linux
 
-Everything lives in `~/.local/share/victory-linux` (`--prefix` or `VI_LINUX_HOME` for another folder): its own Wine
-prefix, logs (`logs/`), vkd3d-proton's shader cache (`vkd3d-cache/`) and, without the launcher, the engine's cache
-and data. Nothing is installed elsewhere.
+A native window (Python 3 with Tkinter; no Wine for the window itself), by edupode like the Windows one. It offers:
 
-### The launcher's window
+- **your game folder**, checked as the Windows launcher checks it (the executable, how many of the game's archives
+  and data files are there; it shows counts, never names);
+- the **mode** (Recommended, Fastest, Sharp, Modest PC, Ultra Low, or **Custom**: a mode to start from, the world's
+  resolution, the largest texture, the frame cap and more `VICTORY_*` switches) and its **version 1 or 2**;
+- the **output size** (720p, 1080p, 1440p, 2160p) and the **console profile** (Series S, or Series X for the game's own
+  higher outputs);
+- **frame generation**: off, VIctory's own 2X-4X, or NVIDIA Smooth Motion through the Linux driver (RTX 40/50);
+- the **F8 cheats** (Xbox Game Trainer by edupode) on or off;
+- **Proton / Wine**: automatic, one from the list, or a folder of your own; MangoHud and gamescope;
+- **PLAY**, **Stop**, **Check this PC**, the session's output as it runs, **Open logs**, Discord and the credits.
 
-Julia's Launcher is a .NET Framework (WinForms) program. Under Proton and Wine it runs on **Wine Mono**, which
-Proton brings and most distributions package (`wine-mono`).
+The modes' settings are the ones the Windows launcher makes (`Julia's Launcher.exe --print-env`), the folder check and
+the credits are taken from its source when the package is built, and the game starts through `play.sh --mode`, so
+both launchers start the game the same way. Settings are kept in `~/.config/victory-linux/launcher.json`.
 
-> [!IMPORTANT]
-> In our only test so far (Wine 9.0 with Wine Mono 8.1, no graphics card) the launcher ran and made its settings
-> (`--print-env`), but **its window never appeared**: the process stayed alive with an empty screen. Newer Proton
-> versions bring a newer Wine Mono and may do better; nobody has tried yet. Until then:
+Without Tkinter (`python3-tk` on Debian/Ubuntu, `tk` on Arch and SteamOS, `python3-tkinter` on Fedora) it asks with
+[zenity](https://gitlab.gnome.org/GNOME/zenity) dialogs instead, which SteamOS has. `./julia-launcher.py --zenity` asks
+that way on purpose.
 
-1. **play without the launcher** (next section): `./play.sh --mode UltraLow --game /path/to/your/game`;
-2. or try `./play.sh --dotnet` once: it installs Microsoft's .NET Framework 4.8 in the prefix with `winetricks`
-   (slow), in place of Wine Mono; then start `./play.sh` again. Not tested by us either.
-
-Under Wine the launcher shows a short Linux note, skips the Setup steps that only mean something on Windows (power
-plan, virtual memory, graphics preference, driver profiles, Resizable BAR) and does not offer the engine switches
-that broke under Wine. In the Setup page, **Your game folder** also looks in your Linux home (`~/Downloads`,
-`~/Games`, ...); `./play.sh --game /path/to/your/game` tells it where.
-
-### Without the launcher
+### Without a launcher
 
 ```sh
 ./play.sh --list-modes
 ./play.sh --mode UltraLow --game /path/to/your/game     # the folder is remembered
-./play.sh --mode Recommended --version 1
+./play.sh --mode Recommended --version 1 --output 1440p --framegen vi2 --cheats on
 ```
 
-`--mode` starts the game straight away with a mode's settings: the ones the launcher makes in this prefix (your
-choices and your hardware) once the launcher has run there, else the ones in `modes/` (made by the release's
-build, for a 12 GB card). Any `VICTORY_*` variable already in your environment is kept over the mode's, e.g.
-`VICTORY_FPS_MAX=30 ./play.sh --mode UltraLow`. The session log is in `~/.local/share/victory-linux/logs`.
-The F8 cheats come with the launcher; `--mode` does not put them in place.
+From the AppImage: `./VIctory-Linux-*.AppImage play.sh --mode UltraLow --game /path/to/your/game`.
 
-More options for `--mode` (see `./play.sh --help`):
+`--mode` starts the game straight away with a mode's settings: the ones the Windows launcher made in this prefix once
+it has run there, else the ones in `modes/` (made by the release's build, for a 12 GB card). Any `VICTORY_*` variable
+already in your environment is kept over the mode's, e.g. `VICTORY_FPS_MAX=30 ./play.sh --mode UltraLow`. The session
+log is in `~/.local/share/victory-linux/logs`.
 
+More options (see `./play.sh --help`):
+
+- `--output 720p|1080p|1440p|2160p`, `--framegen off|vi2|vi3|vi4|smooth`, `--cheats on|off`: the launcher's choices;
 - `--console series-x`: the Series X profile, the game's own higher outputs (4K with its 2/3 render scale), more
-  video memory and RAM. The launcher and the default use Series S.
+  video memory and RAM. The launchers' default is Series S;
 - `--gamescope "-w 3840 -h 2160 -W 2560 -H 1440 -f"`: inside [gamescope](https://github.com/ValveSoftware/gamescope),
-  e.g. a 4K output on a 1440p screen.
+  e.g. a 4K output on a 1440p screen;
 - `--mangohud`: [MangoHud](https://github.com/flightlessmango/MangoHud)'s overlay, for frame times.
 
-`play.sh` warns when less than about 12 GiB of RAM are free (the game swaps and stutters below that) and stops Wine's
-server for its prefix when the game ends.
+`play.sh` picks a runner by itself: proton-cachyos first (what the Linux tests ran on), then GE-Proton, Proton
+Experimental, the newest Proton, then the system's Wine. `--runner <folder or wine>` picks one yourself and
+`--list-runners` shows what was found. With [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)
+installed, Proton runs inside Steam's runtime through `umu-run` (`--no-umu` turns that off). It warns when less than
+about 12 GiB of RAM are free (the game swaps and stutters below that) and stops Wine's server for its prefix when the
+game ends.
+
+Everything lives in `~/.local/share/victory-linux` (`--prefix` or `VI_LINUX_HOME` for another folder): its own Wine
+prefix, logs (`logs/`), vkd3d-proton's shader cache (`vkd3d-cache/`), the engine's cache and data, the mods folder
+with the F8 cheats. Nothing is installed elsewhere.
+
+### The Windows launcher under Wine
+
+`./play.sh --windows-launcher` starts the Windows Julia's Launcher under Wine Mono. Under Wine it skips the Setup steps
+that only mean something on Windows and does not offer the engine switches that broke there, but in our only test
+(Wine 9.0 with Wine Mono 8.1) **its window never appeared**. `./play.sh --dotnet` once installs Microsoft's .NET
+Framework 4.8 in the prefix in place of Wine Mono (slow, not tested by us either). Use Julia's Launcher for Linux.
 
 ## Steam Deck
 
 - **Desktop Mode**: as above, from Konsole. Start with **UltraLow**.
-- **Game Mode**: in Desktop Mode, *Steam > Games > Add a Non-Steam Game to My Library*, browse to `play.sh` (file
-  type: All Files), then in its *Properties*:
-  - *Launch Options*: `--mode UltraLow --game /home/deck/path/to/your/game`;
-  - *Compatibility*: **leave it off**: `play.sh` is a Linux script and picks Proton itself.
+- **Game Mode**: in Desktop Mode, *Steam > Games > Add a Non-Steam Game to My Library*, browse to the AppImage or
+  to `play.sh` (file type: All Files), then in its *Properties*:
+  - *Launch Options*: nothing for Julia's Launcher for Linux (touch screen or trackpad), or
+    `--mode UltraLow --game /home/deck/path/to/your/game` with `play.sh` (`play.sh --mode ...` with the AppImage) to
+    start the game straight away;
+  - *Compatibility*: **leave it off**: these are Linux programs, and `play.sh` picks Proton itself.
 - The Deck's 16 GB are shared between the processor and the graphics: expect low FPS and long loading. Not tested
   on a Deck yet.
 
@@ -135,7 +154,7 @@ NVSmooth30 and the Resizable BAR set-up; these are Windows driver features. Inst
 
 ## Credits
 
-Several of `play.sh`'s choices come from [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) by lobomfz (GPL-3.0),
+Several of `play.sh`'s and Julia's Launcher for Linux's choices come from [VIctory-xmem](https://github.com/lobomfz/VIctory-xmem) by lobomfz (GPL-3.0),
 the Linux-first VIctory fork, and from [xmem-launcher](https://github.com/k-qno1/xmem-launcher) by k-qno1: where Proton
 is looked for, `GLIBC_TUNABLES=glibc.pthread.rseq=0` and fsync, no `winemenubuilder`, the free-memory warning, Wine's
 server stopped after the game, gamescope and MangoHud. xmem goes further, with a patched RADV, vkd3d-proton and
@@ -144,6 +163,6 @@ wineserver built for its own engine; this package runs the Windows release as it
 ## Logs and problems
 
 - `./play.sh --debug ...` writes Proton's and vkd3d-proton's logs to `~/.local/share/victory-linux/logs`.
-- The launcher's *Help* page sends the game's logs as on Windows.
+- **Open logs** in Julia's Launcher for Linux opens the folder with each session's log.
 - Bugs: an [issue](https://github.com/edupode/cold-project-vi/issues) with your distribution, Proton/Wine version,
   graphics card and driver, the mode, and the logs.
