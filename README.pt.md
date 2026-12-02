@@ -37,7 +37,9 @@ o jogo a partir da **tua própria cópia legal**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades (30/11/2026, 0.3.54)
+### Novidades (02/12/2026, 0.3.58)
+
+- **0.3.58:** Linux e Steam Deck através do Proton ou do Wine, com um launcher para Linux (`linux/README.md`); 1440p, 2K e 4K abrem mesmo o jogo nesse tamanho (como Series X); o motor alternativo AMD volta a descarregar-se; três interruptores novos nos Ajustes avançados (juntos, cerca de 9% mais FPS a conduzir).
 
 - **Muitos mais cheats no F8 (0.3.54):** por secções (PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS): qualquer um dos
   327 veículos do jogo pelo nome contigo lá dentro, qualquer uma das 131 armas ou todas, noclip, teleporte para o ponto
@@ -184,6 +186,8 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.58:** Linux e Steam Deck (um pacote com um launcher para Linux, através do Proton ou do Wine); 1440p, 2K e 4K abrem o jogo nesse tamanho (corre como Series X nesses casos: 4K confirmado a 3840x2160); o motor alternativo AMD volta a descarregar-se de cópias públicas do mesmo código; três interruptores novos nos Ajustes avançados (juntos, cerca de 9% mais FPS a conduzir no nosso teste); corrigida a paragem ao arrancar com saídas maiores do que a janela.
 
 **0.3.57:** cada modo em duas versões (1 o máximo de FPS, 2 mais suave); Ajustes avançados com qualquer qualidade, um deslizador de pessoas e trânsito e os interruptores do motor explicados; uma biblioteca de saves; o F8 como sempre, agora do [Xbox Game Trainer](https://github.com/edupode/Xbox-game-trainer); menos pessoas e carros nos modos leves; dois crashes corrigidos.
 

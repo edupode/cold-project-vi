@@ -19,6 +19,13 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.58",
+            "  •  Linux and Steam Deck: a package of its own with a Linux launcher, playing through Proton or Wine.",
+            "  •  1440p, 2K and 4K now open the game at that size (it runs as the Series X there). 8K: not yet.",
+            "  •  The AMD alternative engine downloads again (from public copies, its page was removed).",
+            "  •  Advanced Tweaks: three new switches; together about 9% more FPS driving on our test.",
+            "  •  Fixed: the game stopping at start with outputs larger than the window.",
+            "",
             "IN 0.3.57",
             "  •  Every mode in two versions on the Play page: 1 the most FPS, 2 smoother (fewer, shorter stutters).",
             "  •  Advanced Tweaks: any quality, people and traffic as a slider, the engine's switches explained.",
@@ -57,7 +64,7 @@ namespace VIctoryLauncher
             "  •  F8: cheats menu (experimental): search the game's memory for a value, then set or freeze it. Mods: docs/MODS.md.",
             "",
             "IN 0.3.50",
-            "  •  No more crash at the start when another program (a torrent client, an antivirus) holds a game file open.",
+            "  •  No more crash at the start when another program (a download manager, an antivirus) holds a game file open.",
             "  •  A 3-second PC test picks the settings: lighter game settings for slower processors.",
             "  •  Modest PC and Ultra Low at 720p on 8 GB cards: a sharper picture, the same FPS.",
             "",
@@ -276,6 +283,13 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.58",
+            "  •  Linux e Steam Deck: um pacote proprio com um launcher para Linux, a jogar atraves do Proton ou do Wine.",
+            "  •  1440p, 2K e 4K abrem agora o jogo nesse tamanho (corre como Series X nesses casos). 8K: ainda nao.",
+            "  •  O motor alternativo AMD volta a descarregar-se (de copias publicas, a pagina dele foi retirada).",
+            "  •  Ajustes avancados: tres interruptores novos; juntos, cerca de 9% mais FPS a conduzir no nosso teste.",
+            "  •  Corrigido: o jogo a parar ao arrancar com saidas maiores do que a janela.",
+            "",
             "NA 0.3.57",
             "  •  Cada modo em duas versoes na pagina Jogar: 1 o maximo de FPS, 2 mais suave (menos engasgos, mais curtos).",
             "  •  Ajustes avancados: qualquer qualidade, pessoas e transito num deslizador, os interruptores do motor explicados.",
@@ -314,7 +328,7 @@ namespace VIctoryLauncher
             "  •  F8: menu de cheats (experimental): procura um valor na memoria do jogo, altera-o ou congela-o. Mods: docs/MODS.md.",
             "",
             "NA 0.3.50",
-            "  •  Acabou o crash no arranque quando outro programa (torrent, antivirus) tem um ficheiro do jogo aberto.",
+            "  •  Acabou o crash no arranque quando outro programa (gestor de downloads, antivirus) tem um ficheiro do jogo aberto.",
             "  •  Um teste do PC de 3 segundos escolhe as definicoes: definicoes do jogo mais leves para processadores mais lentos.",
             "  •  PC modesto e Ultra baixo a 720p em placas de 8 GB: imagem mais nitida, os mesmos FPS.",
             "",
@@ -533,6 +547,13 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.58",
+            "  •  Linux et Steam Deck : un paquet à part avec un launcher pour Linux, en jouant via Proton ou Wine.",
+            "  •  1440p, 2K et 4K ouvrent maintenant le jeu à cette taille (il tourne comme une Series X). 8K : pas encore.",
+            "  •  Le moteur AMD alternatif se télécharge à nouveau (depuis des copies publiques, sa page a été retirée).",
+            "  •  Réglages avancés : trois nouveaux interrupteurs ; ensemble, environ 9 % d'IPS en plus en conduisant dans notre test.",
+            "  •  Corrigé : le jeu qui s'arrêtait au lancement avec des sorties plus grandes que la fenêtre.",
+            "",
             "DANS LA 0.3.57",
             "  •  Chaque mode en deux versions sur la page Jouer : 1 le plus d'IPS, 2 plus fluide (moins de saccades, plus courtes).",
             "  •  Réglages avancés : toute qualité, gens et circulation en curseur, les interrupteurs du moteur expliqués.",
@@ -571,7 +592,7 @@ namespace VIctoryLauncher
             "  •  F8 : menu de triche (expérimental) : cherche une valeur dans la mémoire du jeu, la change ou la fige.",
             "",
             "DANS LA 0.3.50",
-            "  •  Plus de plantage au démarrage quand un autre programme (torrent, antivirus) tient un fichier du jeu ouvert.",
+            "  •  Plus de plantage au démarrage quand un autre programme (gestionnaire de téléchargements, antivirus) tient un fichier du jeu ouvert.",
             "  •  Un test du PC de 3 secondes choisit les réglages : réglages du jeu allégés pour les processeurs plus lents.",
             "  •  PC modeste et Ultra bas en 720p sur les cartes de 8 Go : une image plus nette, les mêmes FPS.",
             "",

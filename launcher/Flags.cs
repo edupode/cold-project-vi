@@ -165,6 +165,21 @@ namespace VIctoryLauncher
             F("VICTORY_PORT_CONSTANTS", OnOff, OnOffLabels, null, 2,
                 new[] { "Constants heap in place", "Constantes no lugar", "Constantes sur place" },
                 new[] { "The card reads the game's constants where the game writes them. Experimental: drew a black window on Linux.", "A placa le as constantes do jogo onde o jogo as escreve. Experimental: desenhou uma janela preta no Linux.", "La carte lit les constantes du jeu là où le jeu les écrit. Expérimental : fenêtre noire sous Linux." }),
+            F("VICTORY_ASK_FIRST", OnOff, OnOffLabels, "1", 1,
+                new[] { "Ask Windows about memory earlier", "Perguntar ao Windows pela memoria mais cedo", "Demander la mémoire à Windows plus tôt" },
+                new[] { "Each frame's question to Windows about what the game wrote starts on a thread of its own, beside the frame's other preparation (from the NVIDIA build). With the next two: about 9% more FPS driving on our route test.",
+                        "A pergunta de cada frame ao Windows sobre o que o jogo escreveu comeca numa thread propria, ao lado da outra preparacao (da build NVIDIA). Com as duas seguintes: cerca de 9% mais FPS a conduzir no nosso teste.",
+                        "La question de chaque image à Windows sur ce que le jeu a écrit commence sur son propre thread, à côté du reste de la préparation (de la build NVIDIA). Avec les deux suivantes : environ 9 % de FPS en plus en conduisant dans notre test." }),
+            F("VICTORY_BATCH_TRUST", OnOff, OnOffLabels, "1", 1,
+                new[] { "Fewer indirect batches", "Menos lotes indiretos", "Moins de lots indirects" },
+                new[] { "Passes that write nothing the card reads its draw lists from no longer cut those lists in two (from jaxe, the AMD build). Measured with the others in this group.",
+                        "Passagens que nao escrevem nada de onde a placa le as listas de desenho deixam de as cortar em duas (do jaxe, a build AMD). Medido com as outras deste grupo.",
+                        "Les passes qui n'écrivent rien là où la carte lit ses listes de dessin ne les coupent plus en deux (de jaxe, la build AMD). Mesuré avec les autres de ce groupe." }),
+            N("VICTORY_SCRATCH_CHUNK_KB", 256, 4096, 256, 0, "KB", "1024", 1,
+                new[] { "Command scratch blocks", "Blocos de rascunho dos comandos", "Blocs de brouillon des commandes" },
+                new[] { "The size of the blocks the engine's command lists keep their small data in (4096 KB by default). jaxe uses 1024: less shared memory with many frames in flight.",
+                        "O tamanho dos blocos onde as listas de comandos guardam os dados pequenos (4096 KB por omissao). O jaxe usa 1024: menos memoria partilhada com muitos frames em voo.",
+                        "La taille des blocs où les listes de commandes gardent leurs petites données (4096 Ko par défaut). jaxe utilise 1024 : moins de mémoire partagée avec beaucoup d'images en vol." }),
         };
 
         public static Flag Find(string key) { return Base.Concat(All).FirstOrDefault(f => f.Key == key); }

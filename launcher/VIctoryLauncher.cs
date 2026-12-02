@@ -1937,6 +1937,9 @@ namespace VIctoryLauncher
         // 720p at most (EffectiveScale).
         int DisplayHeight { get { return OutputHeight == 720 ? 1080 : OutputHeight; } }
         int DisplayWidth { get { return DisplayHeight * 16 / 9; } }
+        // The console the game runs as: Series S, or Series X for the outputs between 1080p and 4K on the edupode
+        // engine (the game's own memory for its screen is sized there for them). 8K is not tried yet.
+        string ConsoleProfile { get { return !UseAmdEngine && DisplayHeight > 1080 && DisplayHeight <= 2160 ? "series-x" : "series-s"; } }
 
         // At "720p" the world is drawn at the preset's size or 720p, whichever is smaller (the preset's scale and
         // 2/3 of the 1080p screen): Recommended, Sharp and Classic at 1280x720, the 540p presets as they are. null: native.
@@ -2211,6 +2214,10 @@ namespace VIctoryLauncher
             set("VICTORY_LOG", "warn,victory_gpu::host=info,victory_gpu::copystat=info,victory_gpu::framegen=info");
             // The cgbj base (Play-VIctory.cmd pareto-residency) for a 12 GB card.
             set("VICTORY_DISPLAY_MODE", DisplayWidth + "x" + DisplayHeight);
+            // The game keeps its own 1920x1080 whatever mode is reported: above it, the engine writes the size into
+            // its settings (VICTORY_OUTPUT) on the Series X profile, whose memory is laid out for it (on Series S
+            // 1440p and 4K stopped at start; on Series X 4K ran, the game's screen 3840x2160, 2 Dec 2026).
+            if (ConsoleProfile == "series-x") set("VICTORY_OUTPUT", DisplayWidth + "x" + DisplayHeight);
             set("VICTORY_CARD_BUFFERS_MB", "1536");
             set("VICTORY_PIPELINE_BOOK", "1");
             set("VICTORY_RIPE_BLOCKS", "4");
@@ -2453,7 +2460,7 @@ namespace VIctoryLauncher
             if (!e.ContainsKey("VICTORY_MENU_FRAMEGEN")) set("VICTORY_MENU_FRAMEGEN", "0");
             if (!e.ContainsKey("VICTORY_MENU_FG_TYPE")) set("VICTORY_MENU_FG_TYPE", "auto");
             set("VICTORY_MENU_FPS", e.ContainsKey("VICTORY_FPS_MAX") ? e["VICTORY_FPS_MAX"] : "1000");
-            set("VICTORY_MENU_CONSOLE", "series-s");
+            set("VICTORY_MENU_CONSOLE", ConsoleProfile);
             if (!e.ContainsKey("VICTORY_FPS_LINE")) set("VICTORY_FPS_LINE", "1");
             if (!e.ContainsKey("VICTORY_PANEL")) set("VICTORY_PANEL", "0");
             ApplyMenuFile(e);
@@ -2888,7 +2895,7 @@ namespace VIctoryLauncher
                     // victory.exe, warmed up (WarmupMark), or a restart from its F1 menu. At most three times.
                     for (int round = 0; ; round++)
                     {
-                        p = Start("run \"" + game + "\" --console series-s --execute", log);
+                        p = Start("run \"" + game + "\" --console " + ConsoleProfile + " --execute", log);
                         gameProc = p; gameHadWindow = false; windowGone = null; Anim.GameRunning = true;
                         WatchStart(log, p);
                         // From here the game's own state keeps PLAY off (RUNNING), not the launcher's task,

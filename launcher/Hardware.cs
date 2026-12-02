@@ -511,7 +511,7 @@ namespace VIctoryLauncher
             e["VICTORY_TEXTURE_ROOM_PERCENT"] = "80";
             if (DlssFgHere && olderRtx && File.Exists(MfgDll)) { e["VICTORY_MFG_UNLOCKER"] = "1"; e["VICTORY_MFG_UNLOCKER_DLL"] = MfgDll; }
             // For the F1 menu: what it shows as the current choices.
-            e["VICTORY_MENU_CONSOLE"] = "series-s";
+            e["VICTORY_MENU_CONSOLE"] = ConsoleProfile;
             e["VICTORY_MENU_DLSS"] = dlss ? mode : "off";
             e["VICTORY_MENU_FRAMEGEN"] = "2";
             e["VICTORY_MENU_FG_TYPE"] = DlssFgHere ? "dlss" : "fsr";

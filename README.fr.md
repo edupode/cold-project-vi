@@ -38,7 +38,9 @@ le jeu à partir de **votre propre copie légale**, sous Windows, grâce à [VIc
 (cette branche : la build cgbj avec l'éclairage de VIctory-NVIDIA et beaucoup de changements à nous). **Aucun fichier
 du jeu n'est inclus.**
 
-### Nouveautés (30/11/2026, 0.3.54)
+### Nouveautés (02/12/2026, 0.3.58)
+
+- **0.3.58 :** Linux et Steam Deck via Proton ou Wine, avec un launcher pour Linux (`linux/README.md`) ; 1440p, 2K et 4K ouvrent vraiment le jeu à cette taille (comme une Series X) ; le moteur AMD alternatif se télécharge à nouveau ; trois nouveaux interrupteurs dans les Réglages avancés (ensemble environ 9 % d'IPS en plus en conduisant).
 
 - **Beaucoup plus de triches dans F8 (0.3.54) :** en sections (PLAYER, WEAPONS, VEHICLES, TELEPORT, WORLD, CHAOS) :
   n'importe lequel des 327 véhicules du jeu par son nom avec vous dedans, n'importe laquelle des 131 armes ou toutes,
