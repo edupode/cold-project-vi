@@ -37,7 +37,9 @@ o jogo a partir da **tua própria cópia legal**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades (02/12/2026, 0.3.58)
+### Novidades (02/12/2026, 0.3.59)
+
+- **0.3.59:** o F8 é o Xbox Game Trainer 1.3.1: **cheat de dinheiro** (qualquer quantia até $50.000.000 no bolso, fica nos saves), explosões que funcionam e mais de 20 cheats novos (super salto, invisível, sem gravidade, bêbado, guarda-costas, carro indestrutível, um carro passa a ser teu, destrancar os carros à volta, a caixa do correio e o cofre de casa em IR PARA UM SÍTIO...).
 
 - **0.3.58:** Linux e Steam Deck através do Proton ou do Wine, com um launcher para Linux (`linux/README.md`); 1440p, 2K e 4K abrem mesmo o jogo nesse tamanho (como Series X); o motor alternativo AMD volta a descarregar-se; três interruptores novos nos Ajustes avançados (juntos, cerca de 9% mais FPS a conduzir).
 
@@ -186,6 +188,8 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.59:** o F8 é o Xbox Game Trainer 1.3.1 (a 0.3.58 trazia o 1.1.1 teste 2): dinheiro até $50.000.000 por caixa no bolso, fica nos saves (o trainer tira o limite de $20.000 do jogo antes de o save carregar); explosões que funcionam; mais de 20 cheats novos.
 
 **0.3.58:** Linux e Steam Deck (um pacote com um launcher para Linux, através do Proton ou do Wine); 1440p, 2K e 4K abrem o jogo nesse tamanho (corre como Series X nesses casos: 4K confirmado a 3840x2160); o motor alternativo AMD volta a descarregar-se de cópias públicas do mesmo código; três interruptores novos nos Ajustes avançados (juntos, cerca de 9% mais FPS a conduzir no nosso teste); corrigida a paragem ao arrancar com saídas maiores do que a janela.
 

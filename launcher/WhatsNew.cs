@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.59",
+            "  •  F8: Xbox Game Trainer 1.3.1 inside. MONEY: any amount up to $50,000,000 in your pocket, kept in your saves.",
+            "  •  F8: explosions that work, super jump, invisible, no gravity, drunk, bodyguards, people run from you and more.",
+            "  •  F8: unbreakable car, car always clean, make this car yours, unlock the cars around, put out the fires around.",
+            "  •  F8 GO TO PLACE: your home mailbox, home safe and a product stash, at the top.",
+            "",
             "IN 0.3.58",
             "  •  Linux and Steam Deck: a package of its own with a Linux launcher, playing through Proton or Wine.",
             "  •  1440p, 2K and 4K now open the game at that size (it runs as the Series X there). 8K: not yet.",
@@ -283,6 +289,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.59",
+            "  •  F8: Xbox Game Trainer 1.3.1 incluido. DINHEIRO: qualquer quantia ate $50.000.000 no bolso, fica nos saves.",
+            "  •  F8: explosoes que funcionam, super salto, invisivel, sem gravidade, bebado, guarda-costas, pessoas a fugir de ti e mais.",
+            "  •  F8: carro indestrutivel, carro sempre limpo, este carro passa a ser teu, destrancar os carros a volta, apagar fogos.",
+            "  •  F8 IR PARA UM SITIO: a caixa do correio e o cofre de casa e um esconderijo de produto, no topo.",
+            "",
             "NA 0.3.58",
             "  •  Linux e Steam Deck: um pacote proprio com um launcher para Linux, a jogar atraves do Proton ou do Wine.",
             "  •  1440p, 2K e 4K abrem agora o jogo nesse tamanho (corre como Series X nesses casos). 8K: ainda nao.",
@@ -547,6 +559,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.59",
+            "  •  F8 : Xbox Game Trainer 1.3.1 inclus. ARGENT : n'importe quel montant jusqu'à 50 000 000 $ en poche, gardé dans tes sauvegardes.",
+            "  •  F8 : des explosions qui marchent, super saut, invisible, sans gravité, ivre, gardes du corps, les gens te fuient et plus.",
+            "  •  F8 : voiture indestructible, voiture toujours propre, cette voiture devient la tienne, déverrouiller les voitures, éteindre les feux.",
+            "  •  F8 ALLER À UN ENDROIT : la boîte aux lettres et le coffre de la maison et une cachette de produit, en haut.",
+            "",
             "DANS LA 0.3.58",
             "  •  Linux et Steam Deck : un paquet à part avec un launcher pour Linux, en jouant via Proton ou Wine.",
             "  •  1440p, 2K et 4K ouvrent maintenant le jeu à cette taille (il tourne comme une Series X). 8K : pas encore.",

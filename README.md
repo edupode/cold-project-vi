@@ -62,7 +62,9 @@ the game from **your own legally obtained copy**, on Windows, through [VIctory](
 (this branch: the cgbj build with the VIctory-NVIDIA lighting and many changes of our own). **No game files are
 included.**
 
-### What's new (02/12/2026, 0.3.58)
+### What's new (02/12/2026, 0.3.59)
+
+- **0.3.59:** F8 is Xbox Game Trainer 1.3.1: a **money cheat** (any amount up to $50,000,000 in your pocket, kept in your saves), explosions that work, and over 20 new cheats (super jump, invisible, no gravity, drunk, bodyguards, unbreakable car, make a car yours, unlock the cars around, the home mailbox and safe in GO TO PLACE...).
 
 - **0.3.58:** Linux and Steam Deck through Proton or Wine, with a Linux launcher (`linux/README.md`); 1440p, 2K and 4K really open the game at that size (as the Series X); the AMD alternative engine downloads again; three new switches in Advanced Tweaks (ask-first, batch trust, scratch blocks: about 9% more FPS driving together).
 
@@ -208,6 +210,8 @@ off, F1's FIX STRETCHED FACES turns it on. A DLSS model saved by another launche
 fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card, same picture and FPS.
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
+
+**0.3.59:** F8 is Xbox Game Trainer 1.3.1 (0.3.58 carried 1.1.1 test 2): money up to $50,000,000 a box in the pocket, kept in saves (the trainer lifts the game's $20,000 load limit before the save loads); working explosions; over 20 new cheats.
 
 **0.3.58:** Linux and Steam Deck (a package with a Linux launcher, through Proton or Wine); 1440p, 2K and 4K open the game at that size (it runs as the Series X there: 4K checked at 3840x2160); the AMD alternative engine downloads again from public copies of the same code; three new switches in Advanced Tweaks (about 9% more FPS driving together on our test); the start stop with outputs larger than the window fixed.
 

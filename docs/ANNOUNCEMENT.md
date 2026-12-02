@@ -1,10 +1,10 @@
-## Julia's Launcher {tag} is out 🐧
+## Julia's Launcher {tag} is out 💰
 
-🐧 **Linux and Steam Deck**: a package of its own with a **Linux launcher**, playing through Proton or Wine (Linux zip and AppImage on the release page).
-🖥️ **1440p, 2K and 4K now really open the game at that size**: it runs as the Series X there, whose memory is laid out for it (4K checked: the game's screen 3840x2160). 8K: not yet.
-🔴 **AMD alternative engine** downloads again: its own page was taken down, so it now comes from public copies of the very same code.
-🎛️ **Advanced Tweaks**: three new switches (ask Windows earlier, fewer indirect batches, smaller command blocks); together about **9% more FPS driving** on our test.
-🛠️ Fixed: the game stopping at start with an output larger than the window.
+💰 **F8 money cheat**: type any amount (up to **$50,000,000**) and it goes straight into your pocket, and it stays in your saves.
+💥 **Explosions that work**, super jump, invisible, no gravity, drunk, bodyguards, people running from you, and more.
+🚗 **Your car**: unbreakable, always clean, make it yours, unlock the cars around; put out the fires around you.
+📍 **GO TO PLACE**: your home mailbox, home safe and a product stash, at the top.
+🎮 F8 is **Xbox Game Trainer 1.3.1** by edupode, which also works on other VIctory builds (and has a save editor): https://github.com/edupode/Xbox-game-trainer
 
 **Install**
 🔄 On 0.3.29 or newer it installs itself within 5 minutes while the game is closed; older: download it once (below).
