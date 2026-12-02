@@ -813,7 +813,7 @@ namespace VIctoryLauncher
             page.Controls.Add(detect);
             var browse = new Pill { Text = L("Browse...", "Procurar...", "Parcourir..."), Location = new Point(X + W - 110, y + 1), Size = new Size(110, 32) };
             browse.Click += (s, e) => {
-                using (var d = new FolderBrowserDialog { Description = L("Choose the folder that holds the game's game_scarlett*.exe", "Escolhe a pasta que tem o game_scarlett*.exe do jogo") })
+                using (var d = new FolderBrowserDialog { Description = L("Choose the folder that holds the game's executable", "Escolhe a pasta que tem o executavel do jogo") })
                     if (d.ShowDialog(this) == DialogResult.OK) gameBox.Text = d.SelectedPath;
             };
             page.Controls.Add(browse);
@@ -1830,7 +1830,7 @@ namespace VIctoryLauncher
             RefreshExes();
             bool game = gameBox.Text.Trim().Length > 0 && File.Exists(GameExe);
             int count = exeBox != null && exeBox.Visible ? exeBox.Items.Count : 0;
-            gameStatus.Text = !game ? L("Choose the folder of your dump.", "Escolhe a pasta do teu dump.")
+            gameStatus.Text = !game ? L("Choose the folder of your game.", "Escolhe a pasta do teu jogo.")
                 : exeProblem != null ? "✗  " + exeProblem
                 : dumpWarning != null ? "⚠  " + dumpWarning
                 : count > 1 ? string.Format(L("✓  Game found: {0} executables, choose one on the right.", "✓  Jogo encontrado: {0} executaveis, escolhe um a direita."), count)

@@ -275,8 +275,8 @@ namespace VIctoryLauncher
                 int got;
                 using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) got = f.Read(head, 0, 2);
                 if (info.Length < (1L << 20) || got < 2 || head[0] != (byte)'M' || head[1] != (byte)'Z')
-                    return string.Format(L("{0} is not a working program ({1:N0} bytes): the dump is incomplete or still encrypted. Download or extract it again.",
-                        "{0} nao e um programa que funcione ({1:N0} bytes): o dump esta incompleto ou ainda encriptado. Volta a descarregar ou extrair."), Path.GetFileName(path), info.Length);
+                    return string.Format(L("{0} is not a working program ({1:N0} bytes): the game's files are incomplete. Copy them again from your own copy of the game.",
+                        "{0} nao e um programa que funcione ({1:N0} bytes): os ficheiros do jogo estao incompletos. Volta a copia-los da tua copia do jogo."), Path.GetFileName(path), info.Length);
                 // Only the executable, not the game's data (the whole dump is ~100 GB): the game ends at once
                 // with code 1 (an RTX 3060 player's "Desktop\EXE" folder held 122 MB, 27/11/2026).
                 long seen = 0;
@@ -286,8 +286,8 @@ namespace VIctoryLauncher
                     if (seen >= (20L << 30)) break;
                 }
                 if (seen < (20L << 30))
-                    return string.Format(L("This game folder holds only {0:0.0} GB: the game's data is not in it (the whole dump is about 100 GB). Choose the folder of the complete dump, with all its files beside game_scarlett_master.exe.",
-                        "Esta pasta do jogo so tem {0:0.0} GB: os dados do jogo nao estao nela (o dump completo tem cerca de 100 GB). Escolhe a pasta do dump completo, com todos os ficheiros ao lado do game_scarlett_master.exe."), seen / 1073741824.0);
+                    return string.Format(L("This game folder holds only {0:0.0} GB: the game's data is not in it (the whole game is about 100 GB). Choose the folder of the complete game, with all its files beside its executable.",
+                        "Esta pasta do jogo so tem {0:0.0} GB: os dados do jogo nao estao nela (o jogo completo tem cerca de 100 GB). Escolhe a pasta do jogo completo, com todos os ficheiros ao lado do executavel."), seen / 1073741824.0);
                 // Big enough, but the game's own files are not beside the executable (it sits in Downloads among
                 // other files): the shaders do not prepare and the game cannot start.
                 if (MissingDumpFiles(Path.GetDirectoryName(path)).Length > 0) return MissingDumpText(Path.GetDirectoryName(path));
@@ -301,7 +301,7 @@ namespace VIctoryLauncher
                 // Empty program libraries beside it end the game the same way.
                 var empty = Directory.GetFiles(Path.GetDirectoryName(path), "*.dll").Where(d => new FileInfo(d).Length < 64).Select(Path.GetFileName).Take(3).ToArray();
                 if (empty.Length > 0)
-                    return string.Format(L("The dump has empty files ({0}): download or extract it again.", "O dump tem ficheiros vazios ({0}): volta a descarregar ou extrair."), string.Join(", ", empty));
+                    return string.Format(L("The game folder has empty files ({0}): copy them again from your own copy of the game.", "A pasta do jogo tem ficheiros vazios ({0}): volta a copia-los da tua copia do jogo."), string.Join(", ", empty));
             }
             catch (Exception) { }
             return null;
@@ -474,8 +474,8 @@ namespace VIctoryLauncher
                         why = L("The graphics card could not start D3D12, so the window stays white. Update the graphics driver and restart the PC.",
                                 "A placa grafica nao conseguiu iniciar o D3D12, por isso a janela fica branca. Atualiza o driver grafico e reinicia o PC.");
                     else if (text.Contains("malformed image"))
-                        why = L("The game's files are damaged or incomplete (malformed image). Download or extract the dump again.",
-                                "Os ficheiros do jogo estao estragados ou incompletos (malformed image). Volta a descarregar ou extrair o dump.");
+                        why = L("The game's files are damaged or incomplete (malformed image). Copy them again from your own copy of the game.",
+                                "Os ficheiros do jogo estao estragados ou incompletos (malformed image). Volta a copia-los da tua copia do jogo.");
                     if (why == null) continue;
                     try
                     {

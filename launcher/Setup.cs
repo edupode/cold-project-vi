@@ -539,7 +539,7 @@ namespace VIctoryLauncher
             });
             steps.Add(new Step {
                 Title = L("Your game folder", "A pasta do jogo"),
-                Why = L("Looks for game_scarlett_master.exe (or another game_scarlett*.exe) in Downloads, Desktop, Documents, Games folders and the root of each drive.", "Procura o game_scarlett_master.exe (ou outro game_scarlett*.exe) em Transferencias, Ambiente de trabalho, Documentos, pastas Games e na raiz de cada disco."),
+                Why = L("Looks for the game's executable in Downloads, Desktop, Documents, Games folders and the root of each drive.", "Procura o executavel do jogo em Transferencias, Ambiente de trabalho, Documentos, pastas Games e na raiz de cada disco."),
                 FixText = L("Find it", "Encontrar"),
                 Check = () => { string g = null; Invoke(new Action(() => g = GameExe)); return File.Exists(g) ? 1 : 0; },
                 Fix = FindGame,
@@ -995,11 +995,11 @@ namespace VIctoryLauncher
             if (translated >= 0 && translated < 1000)
             {
                 Stage(0, 1f, L("Shaders: failed (see the errors below)", "Shaders: falhou (ve os erros em baixo)"), false);
-                Log(string.Format(L("Only {0:N0} shaders were translated (a complete dump gives about 25,000): this folder does not hold the game's files, or the dump is damaged.",
-                    "So {0:N0} shaders foram traduzidos (um dump completo da cerca de 25 000): esta pasta nao tem os ficheiros do jogo, ou o dump esta estragado.",
-                    "Seulement {0:N0} shaders ont été traduits (un dump complet en donne environ 25 000) : ce dossier ne contient pas les fichiers du jeu, ou le dump est abîmé."), translated));
+                Log(string.Format(L("Only {0:N0} shaders were translated (a complete game gives about 25,000): this folder does not hold the game's files, or they are damaged.",
+                    "So {0:N0} shaders foram traduzidos (um jogo completo da cerca de 25 000): esta pasta nao tem os ficheiros do jogo, ou estao estragados.",
+                    "Seulement {0:N0} shaders ont été traduits (un jeu complet en donne environ 25 000) : ce dossier ne contient pas les fichiers du jeu, ou ils sont abîmés."), translated));
                 if (MissingDumpFiles(dir).Length > 0) Log(MissingDumpText(dir));
-                else Log(L("Download or extract the dump again, into a folder of its own.", "Volta a descarregar ou extrair o dump, para uma pasta so dele.", "Télécharge ou extrais le dump à nouveau, dans un dossier à lui."));
+                else Log(L("Copy the game again from your own copy, into a folder of its own.", "Volta a copiar o jogo da tua copia, para uma pasta so dele.", "Recopie le jeu depuis ta copie, dans un dossier à lui."));
                 TellErrors(log, mark);
                 return false;
             }
@@ -1103,7 +1103,7 @@ namespace VIctoryLauncher
             // External disks too: a USB drive often answers as removable, and players keep the 150 GB dump there.
             foreach (var d in DriveInfo.GetDrives())
                 if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady) { places.Add(d.RootDirectory.FullName); places.Add(Path.Combine(d.RootDirectory.FullName, "Games")); }
-            Progress(L("Looking for game_scarlett*.exe...", "A procurar o game_scarlett*.exe..."), 0.3f);
+            Progress(L("Looking for the game's executable...", "A procurar o executavel do jogo..."), 0.3f);
             // A complete dump first (the game's files beside the executable), anywhere in these places; a lone
             // executable only when no complete dump is found (a player's Downloads held the .exe among other files).
             string loose = null;
@@ -1218,9 +1218,9 @@ namespace VIctoryLauncher
 
         static string MissingDumpText(string dir)
         {
-            return string.Format(L("The game's files are not beside the executable in {0} ({1} missing). Move the whole dump (game_scarlett_master.exe with its .rpf files and its data and pack folders) into a folder of its own, for example C:\\Games\\GTA6, and choose that folder on the Play page.",
-                "Os ficheiros do jogo nao estao ao lado do executavel em {0} (falta {1}). Move o dump inteiro (o game_scarlett_master.exe com os ficheiros .rpf e as pastas data e pack) para uma pasta so dele, por exemplo C:\\Games\\GTA6, e escolhe essa pasta na pagina Jogar.",
-                "Les fichiers du jeu ne sont pas à côté de l'exécutable dans {0} ({1} manquant). Déplace tout le dump (game_scarlett_master.exe avec ses fichiers .rpf et ses dossiers data et pack) dans un dossier à lui, par exemple C:\\Games\\GTA6, et choisis ce dossier dans la page Jouer."),
+            return string.Format(L("The game's files are not beside the executable in {0} ({1} missing). Move the whole game (its executable with its .rpf files and its data and pack folders) into a folder of its own, for example C:\\Games\\GTA6, and choose that folder on the Play page.",
+                "Os ficheiros do jogo nao estao ao lado do executavel em {0} (falta {1}). Move o jogo inteiro (o executavel com os ficheiros .rpf e as pastas data e pack) para uma pasta so dele, por exemplo C:\\Games\\GTA6, e escolhe essa pasta na pagina Jogar.",
+                "Les fichiers du jeu ne sont pas à côté de l'exécutable dans {0} ({1} manquant). Déplace tout le jeu (son exécutable avec ses fichiers .rpf et ses dossiers data et pack) dans un dossier à lui, par exemple C:\\Games\\GTA6, et choisis ce dossier dans la page Jouer."),
                 dir, string.Join(", ", MissingDumpFiles(dir)));
         }
 
