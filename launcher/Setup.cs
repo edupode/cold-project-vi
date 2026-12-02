@@ -889,7 +889,17 @@ namespace VIctoryLauncher
             var dir = AmdEngineDir;
             if (!File.Exists(Path.Combine(dir, "Cargo.toml")))
             {
-                if (!DownloadZipInto(AmdRepo + "/archive/" + AmdCommit + ".zip", dir, L("Belobug's AMD engine", "o motor AMD do Belobug"))) return false;
+                // Belobug's own repository first, then the public copies that hold the same commit.
+                bool got = false;
+                foreach (var repo in new[] { AmdRepo }.Concat(AmdMirrors))
+                    if (got = DownloadZipInto(repo + "/archive/" + AmdCommit + ".zip", dir, L("Belobug's AMD engine", "o motor AMD do Belobug") + " (" + repo.Replace("https://github.com/", "") + ")")) break;
+                if (!got)
+                {
+                    Log(L("Belobug's AMD engine could not be downloaded from any copy (its own repository was taken down). Choose the edupode engine in Hardware & ID: it runs on Radeon cards too.",
+                          "Nao deu para descarregar o motor AMD do Belobug de nenhuma copia (o repositorio dele foi retirado). Escolhe o motor edupode em Hardware e ID: tambem corre em placas Radeon.",
+                          "Le moteur AMD de Belobug n'a pu être téléchargé d'aucune copie (son dépôt a été retiré). Choisis le moteur edupode dans Matériel et ID : il tourne aussi sur les cartes Radeon."));
+                    return false;
+                }
                 var example = Path.Combine(dir, "victory.example.toml");
                 if (File.Exists(example) && !File.Exists(Path.Combine(dir, "victory.toml"))) File.Copy(example, Path.Combine(dir, "victory.toml"));
             }

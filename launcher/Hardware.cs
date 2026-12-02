@@ -35,6 +35,16 @@ namespace VIctoryLauncher
         public const string AmdBranch = "a-publier";
         // The commit the launcher was checked with; Setup builds this one.
         public const string AmdCommit = "4eb6cfdf9e61cb112f1f811344ec0dd309eddd6c";
+        // Belobug's repository was taken down (1 Dec 2026); public copies of it that still hold that very commit
+        // (checked 2 Dec 2026). The zip of a commit is the same code whichever copy serves it: the commit's id names
+        // its contents.
+        public static readonly string[] AmdMirrors = {
+            "https://github.com/biega-dev/VIctory-Belobug-AMD2",
+            "https://github.com/trapano/VIctory-Belobug-AMD",
+            "https://github.com/FreeAgentofMordor/VIctory-Belobug-AMD",
+            "https://github.com/jpradoulasoft/VIctory-Belobug-AMD",
+            "https://github.com/singlag/VIctory-Belobug-AMD",
+        };
 
         // Beside the other data, so it never depends on where the launcher sits (Downloads, Program Files).
         string AmdEngineDir { get { return Path.Combine(StorageRoot ?? Path.GetDirectoryName(dataRoot), "engines", "amd"); } }
