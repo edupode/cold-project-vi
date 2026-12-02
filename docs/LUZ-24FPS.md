@@ -10,7 +10,7 @@ RTX 5070 Ti Laptop (12 GB) e 32 GB de RAM:
   branco a mais, sem manchas de NaN, ray tracing desligado onde só estraga);
 - **afinações próprias**: VRAM, 3 shaders de 64 threads, teclado e rato.
 
-Não há aqui ficheiros do jogo. Precisas do teu próprio dump.
+Não há aqui ficheiros do jogo. Precisas da tua própria cópia legal do jogo.
 
 ## Resultado (2026-11-26)
 
@@ -49,7 +49,7 @@ melhores. As sessões de 30-40 minutos correram sem crashes.
    o tradutor de shaders. Demora uns 2 minutos de shaders e mais uns minutos
    de pipelines. Sem isto, a primeira sessão corre a ~1 FPS enquanto traduz.
    ```powershell
-   $env:VICTORY_GAME_DIR = 'D:\Jogos\MeuDump'   # a pasta com game_scarlett_master.exe
+   $env:VICTORY_GAME_DIR = 'D:\Jogos\MeuJogo'   # a pasta do jogo
    .\Jogar-Luz.cmd preparar
    ```
 5. **Jogar:**

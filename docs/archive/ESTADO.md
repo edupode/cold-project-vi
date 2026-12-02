@@ -5,7 +5,7 @@ Atualizado pelo Claude a cada volta do ciclo. Para ver o jogo ao vivo, olha para
 
 ## Como jogar e comparar as texturas na RTX 5070 Ti Laptop
 
-Abre **Jogar VIctory** no ambiente de trabalho ou executa `.\Jogar.cmd` na raiz deste projeto. Carrega em **Enter** no seletor. A versão normal usa `target\release\victory.exe`. Os atalhos **VIctory teste automático** e **VIctory teste em ciclo** usam `target\diag\victory.exe`. O ciclo recompila a cada volta e termina com **H** na sua janela. Os três usam a instalação em `%USERPROFILE%\Downloads\dump private build` e a pasta `victory-xtx-run` indicada em `scripts\jogar.ps1`.
+Abre **Jogar VIctory** no ambiente de trabalho ou executa `.\Jogar.cmd` na raiz deste projeto. Carrega em **Enter** no seletor. A versão normal usa `target\release\victory.exe`. Os atalhos **VIctory teste automático** e **VIctory teste em ciclo** usam `target\diag\victory.exe`. O ciclo recompila a cada volta e termina com **H** na sua janela. Os três usam a instalação em `%USERPROFILE%\Downloads\MeuJogo` e a pasta `victory-xtx-run` indicada em `scripts\jogar.ps1`.
 
 A referência de 26 de novembro é `0875feec976f5244bdc8aad3a1b1764da208437a` no ramo `codex/cgbj-nvidia`. Na sessão das 11h34, o utilizador chegou ao corredor e ao gabinete. Os fotogramas do corredor marcaram 15 e 17 FPS. Há materiais pretos, manchas roxas e relatos de oscilações nas superfícies e na luminosidade de todo o ecrã com a câmara parada. O executável dessa sessão tem SHA-256 `4AD437B8647A1613976E2AD4E84897FD02C66116B44FB7CD72021AE9AD126573`. A cópia encontra-se em `checkpoints\victory-cgbj-0875fee-20261126\release-4ad437b8-victory.exe`, junto à pasta de corrida.
 

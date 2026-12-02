@@ -1877,7 +1877,7 @@ namespace VIctoryLauncher
             // The strip of checks, the warnings and the footer.
             var missing = Missing();
             statusStrip.Items = new[] {
-                game && exeProblem == null ? L("Dump verified", "Dump verificado") : L("No game dump", "Sem dump do jogo"),
+                game && exeProblem == null ? L("Game verified", "Jogo verificado") : L("No game found", "Jogo nao encontrado"),
                 exe != null ? L("Binary ready", "Binario pronto") : L("Binary missing", "Falta o binario"),
                 shaderFiles > 0 ? string.Format(L("{0:N0} shaders cached", "{0:N0} shaders em cache"), shaderFiles) : L("Shaders not prepared", "Shaders por preparar"),
                 missing.Count == 0 ? L("Windows ready", "Windows pronto") : string.Format(L("{0} to fix", "{0} por corrigir"), missing.Count),

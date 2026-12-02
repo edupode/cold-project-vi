@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=remake%20edupode%20%E2%80%94%20GTA%20VI%20(Xbox%20Series)%20num%20port%C3%A1til%20RTX&descAlignY=58&animation=fadeIn" alt="Cold Project VI - remake edupode" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&height=180&color=0:ff5fa2,50:ffc371,100:5f6dff&text=Cold%20Project%20VI&fontColor=ffffff&fontSize=54&fontAlignY=36&desc=remake%20edupode%20%E2%80%94%20Xbox%20Series%20emulation%20num%20port%C3%A1til%20RTX&descAlignY=58&animation=fadeIn" alt="Cold Project VI - remake edupode" width="100%"/>
 
 <p>
   <a href="#come%C3%A7ar-julias-launcher"><img src="https://img.shields.io/badge/%F0%9F%8E%AE%20Julia%27s%20Launcher-come%C3%A7a%20aqui-ff5fa2?style=for-the-badge" alt="Julia's Launcher"/></a>
@@ -32,7 +32,7 @@
 > **Este repositório não tem ficheiros do jogo**: nem executável, nem dados, nem shaders extraídos. Precisas da
 > tua própria cópia do jogo. Sem ligação nem apoio do estúdio ou da editora do jogo.
 
-GTA VI a partir do **teu próprio dump de Xbox Series**, no Windows, através do
+o jogo a partir da **tua própria cópia legal**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
@@ -57,7 +57,7 @@ e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
   botão Enviar; Hardware e ID mostra os FPS por série de placa e por geração de frames, medidos só a jogar.
 - **FPS e arranques (0.3.48-0.3.51):** PC modesto e Ultra baixo outra vez a 540p, geração de frames VIctory até 4X, os
   shaders de ray tracing só com o RAY TRACING do F1, sem o decal defrag e o heat haze; acabou o crash no arranque quando
-  um torrent ou antivírus tem um ficheiro do jogo aberto, e nas Radeon RX 9000.
+  um gestor de downloads ou antivírus tem um ficheiro do jogo aberto, e nas Radeon RX 9000.
 
 ### Antes neste ramo (28/11/2026)
 
@@ -203,7 +203,7 @@ FPS por série de placa e geração de frames em Hardware & ID.
 **0.3.51:** FPS de volta nas RTX 30/40 e placas de 8 GB (PC modesto e Ultra baixo outra vez a 540p, geração de frames VIctory
 até 4X), menu de cheats no F8 (experimental) e mods (docs/MODS.md).
 
-**0.3.50:** acabou o crash no arranque quando um torrent ou antivírus tem um ficheiro do jogo aberto, um teste do PC de 3 segundos
+**0.3.50:** acabou o crash no arranque quando um gestor de downloads ou antivírus tem um ficheiro do jogo aberto, um teste do PC de 3 segundos
 escolhe definições mais leves para processadores mais lentos, PC modesto e Ultra baixo a 720p em placas de 8 GB.
 
 **0.3.49:** o desfragmentador de decals e o heat haze de fora outra vez (mais FPS, sem arrastos atrás das personagens), o crash
@@ -272,7 +272,7 @@ Todos os programas de uma versão são compilados pelo GitHub Actions a partir d
    Defender (o Windows pergunta), encontra a pasta do jogo sozinho, prepara os shaders, põe o Windows em melhor desempenho e a
    memória virtual gerida pelo sistema, e liga o Smooth Motion. À mão, os passos são:
    - **Compilar VIctory** (uma vez, alguns minutos);
-   - escolhe a **pasta do jogo** (a que tem o `game_scarlett_master.exe`);
+   - escolhe a **pasta do jogo** (a que tem o `.exe` do jogo);
    - **Preparar shaders** (cerca de 5 minutos; de novo depois de cada compilação);
    - carrega em **★ Configuração recomendada** e em **JOGAR**.
 
@@ -307,9 +307,9 @@ Passa o rato por uma opção para ver o que faz; **★** marca o que foi testado
 
 | | |
 |---|---|
-| **Jogar** | Na primeira vez escolhe uma predefinição pelo teu hardware.<br>**Predefinições:** Recomendado (720p), Mais rápido e PC modesto (540p), **Ultra baixo** (placas de 4-6 GB, 8-16 GB de RAM), Nítido e cgbj clássico (1080p), **Personalizado** (os teus valores).<br>**Saída:** 1080p, 1440p (2K) ou 2160p (4K); a escala da predefinição aplica-se por cima (o Recomendado em 4K desenha 2560x1440 e amplia).<br>Uma faixa mostra se o dump, o emulador, os shaders e o Windows estão prontos. Um **aviso amarelo** diz o que falta ao jogo (memória virtual, energia, Resizable BAR, placa gráfica dedicada, shaders) e abre a correção. |
+| **Jogar** | Na primeira vez escolhe uma predefinição pelo teu hardware.<br>**Predefinições:** Recomendado (720p), Mais rápido e PC modesto (540p), **Ultra baixo** (placas de 4-6 GB, 8-16 GB de RAM), Nítido e cgbj clássico (1080p), **Personalizado** (os teus valores).<br>**Saída:** 1080p, 1440p (2K) ou 2160p (4K); a escala da predefinição aplica-se por cima (o Recomendado em 4K desenha 2560x1440 e amplia).<br>Uma faixa mostra se o jogo, o emulador, os shaders e o Windows estão prontos. Um **aviso amarelo** diz o que falta ao jogo (memória virtual, energia, Resizable BAR, placa gráfica dedicada, shaders) e abre a correção. |
 | **Jogo preso** | Um VIctory que deixou de responder (um crash, uma janela de erro) nunca bloqueia o JOGAR: aparece **FECHAR E JOGAR**, e **Fechar o jogo** termina-o. |
-| **Vários executáveis** | Quando o dump tem mais do que um `game_scarlett*.exe`, escolhes qual ao lado da pasta do jogo.<br>Um ficheiro estragado (um download que parou, um pacote encriptado) é indicado antes do JOGAR, em vez do "malformed image" do VIctory. |
+| **Vários executáveis** | Quando a pasta do jogo tem mais do que um executável do jogo, escolhes qual ao lado da pasta do jogo.<br>Um ficheiro estragado (um download que parou, um pacote encriptado) é indicado antes do JOGAR, em vez do "malformed image" do VIctory. |
 | **Barra de carregamento antes do jogo** | Todas as pipelines usadas em sessões anteriores são preparadas antes de o jogo abrir, por isso não há engasgos a primeira vez que vês um sítio. |
 | **Preparar** | Cada passo da primeira vez, verificado (✓/✗), com um botão que o faz, e ainda **Fazer tudo por mim**:<br>Rust, Build Tools, compilação, motor AMD, Defender, pasta do jogo, shaders, energia, memória virtual, placa gráfica dedicada, Smooth Motion, Resizable BAR.<br>**Compilar** instala primeiro o que falta. Se o launcher não estiver dentro da pasta do código, descarrega o código; isto resolve o `could not find Cargo.toml in ...\Downloads`. |
 | **Resizable BAR** | Verificado como o jogo o vê (os GPU upload heaps do D3D12), não só na BIOS.<br>O guia cobre os menus da marca da tua placa-mãe, a atualização de firmware da NVIDIA para as primeiras RTX 30 e o Windows 11 24H2.<br>Quando não dá para o ligar, diz o que fazer em vez disso, e **Não o consigo ligar** acaba com o aviso. |
@@ -426,3 +426,11 @@ inglês), [docs/replay.md](docs/replay.md) (gravador de frames).
 ---
 
 Mantido por **@edupode** no GitHub: <https://github.com/edupode>
+
+## Aviso legal
+
+Este repositório e as versões não têm ficheiros de nenhum jogo, nem nada extraído de um jogo: só código, o nosso ícone e
+capturas do nosso launcher. Precisas da tua **própria cópia legal** do jogo; este projeto não fornece nenhuma, não ajuda a
+obtê-la e não contorna nenhuma proteção. "Xbox" e "Xbox Series" são marcas da Microsoft; os outros nomes pertencem aos seus
+donos. Sem ligação nem aprovação da Microsoft ou de qualquer editora de jogos. Titulares de direitos: vejam o
+[LEGAL.md](LEGAL.md) para nos contactar.

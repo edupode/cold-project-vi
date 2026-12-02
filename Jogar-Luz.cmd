@@ -3,14 +3,14 @@ rem VIctory "cgbj + luz NVIDIA": o ramo cgbj (pareto-residency) com a luz do for
 rem afinado para uma RTX 5070 Ti portatil (12 GB) com 32 GB de RAM. 24-26 FPS no mundo aberto (2026-11-26).
 rem Guia completo: docs\LUZ-24FPS.md
 rem
-rem   set VICTORY_GAME_DIR=D:\Jogos\MeuDump          (pasta com game_scarlett_master.exe)
+rem   set VICTORY_GAME_DIR=D:\Jogos\MeuJogo          (pasta com game_scarlett_master.exe)
 rem   Jogar-Luz.cmd preparar                         (1.a vez e depois de cada recompilacao: traduz shaders)
 rem   Jogar-Luz.cmd                                  (jogar a 1080p)
 rem   Jogar-Luz.cmd tudo                             (todas as otimizacoes: 720p, texturas leves, 60 FPS, blocos cheios)
 rem   modos soltos: 720p/540p, texturas, cpu, 60, caras, qualidade
 setlocal
 if not defined VICTORY_GAME_DIR (
-  echo Define VICTORY_GAME_DIR com a pasta do teu dump ^(onde esta game_scarlett_master.exe^).
+  echo Define VICTORY_GAME_DIR com a pasta do teu jogo ^(onde esta game_scarlett_master.exe^).
   pause
   exit /b 2
 )

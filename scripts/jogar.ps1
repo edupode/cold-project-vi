@@ -15,7 +15,7 @@
 #   Jogar.cmd -SeriesS         simula a Series S (menos memoria e mais FPS; intro preta e graficos piores: usa o 0x1c8)
 #   Jogar.cmd -MemoriaNormal   sem o perfil de pouca memoria (feito para 64 GB / 24 GB de VRAM)
 param([switch] $Seguro, [switch] $RayTracing, [switch] $SemEnter, [switch] $MemoriaNormal, [switch] $SeriesS, [switch] $Maximo, [switch] $Com1c8, [switch] $Nosso, [int] $SlotsDinamicos = 0, [int] $Minutos = 0,
-      [string] $PastaJogo = (Join-Path $env:USERPROFILE 'Downloads\dump private build'),
+      [string] $PastaJogo = $(if ($env:VICTORY_GAME_DIR) { $env:VICTORY_GAME_DIR } else { 'D:\Jogos\MeuJogo' }),
       [string] $PastaCorrida = (Join-Path $env:USERPROFILE '.codex\visualizations\2026\11\22\01a2020d-43d5-7ec3-a9e8-d56142dd6f82\victory-xtx-run'),
       # Abaixo disto (MiB livres) em 3 amostras seguidas, o jogo e fechado para o PC nao bloquear.
       [int] $RamMinimaMiB = 700, [string] $TeclasTeste)

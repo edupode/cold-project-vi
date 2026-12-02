@@ -1,11 +1,11 @@
-# Running GTA VI (Xbox Series dump) with VIctory on an NVIDIA laptop, and getting close to 30 FPS
+# Running the game with VIctory on an NVIDIA laptop, and getting close to 30 FPS
 
 This guide is for the `edupode` branch of this repository: the **cgbj** build of
 VIctory with the **VIctory-NVIDIA** lighting fixes, tuned for a laptop with an
 RTX 5070 Ti (12 GB) and 32 GB of RAM. It explains how to build it, how to start
 it, and which settings get the frame rate close to 30.
 
-**No game files are included.** You need your own dump of the game.
+**No game files are included.** You need your own legally obtained copy of the game.
 
 ## What to expect
 
@@ -27,7 +27,7 @@ doubled: 15 real FPS look like ~30.
   recommended (VIctory uses about 24 GB of private memory).
 - Rust: the version pinned in `rust-toolchain.toml` (rustup installs it).
 - Visual Studio Build Tools with the C++ workload and a Windows SDK.
-- Your own game dump: the folder that contains `game_scarlett_master.exe`.
+- Your own legally obtained copy of the game: its folder.
 
 ## 1b. Easiest: the VI Launcher
 
@@ -56,7 +56,7 @@ Add-MpPreference -AttackSurfaceReductionOnlyExclusions "C:\path\to\cold-project-
 ## 3. Prepare the shader cache (once, and after every rebuild of the translator)
 
 ```powershell
-$env:VICTORY_GAME_DIR = 'D:\Games\MyDump'   # the folder with game_scarlett_master.exe
+$env:VICTORY_GAME_DIR = 'D:\Games\MyGame'   # the game's folder
 .\Jogar-Luz.cmd preparar
 ```
 

@@ -9,7 +9,7 @@ When the menu has more lines than fit, it scrolls with the cursor.
 
 These cheats call the game's own functions instead of writing a number found in memory. Their addresses
 come from the map of the VIper trainer in the Whiplash contribution
-(github.com/Ancient-Souzou/Whiplash-Contribution, LGPL), made for `game_scarlett_master.exe` 1.0.2.1.
+(github.com/Ancient-Souzou/Whiplash-Contribution, LGPL), made for the game's executable, version 1.0.2.1.
 At start the runtime compares every function with the bytes that map expects. A function that differs turns
 off only the cheats that use it ("NOT IN THIS VERSION").
 
