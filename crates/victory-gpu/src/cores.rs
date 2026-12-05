@@ -5,6 +5,17 @@
 /// The system's processor sets of group 0: each one's id and its efficiency
 /// class (higher is faster).
 fn cpu_sets() -> Vec<(u32, u8)> {
+    read_sets().into_iter().map(|(id, _, class)| (id, class)).collect()
+}
+
+/// The logical processors of group 0: each one's number and its efficiency
+/// class (higher is faster).
+pub fn processors() -> Vec<(u8, u8)> {
+    read_sets().into_iter().map(|(_, number, class)| (number, class)).collect()
+}
+
+/// Each processor set of group 0: its id, its processor's number, its class.
+fn read_sets() -> Vec<(u32, u8, u8)> {
     use windows_sys::Win32::System::SystemInformation::{GetSystemCpuSetInformation, SYSTEM_CPU_SET_INFORMATION};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let mut bytes = 0u32;
@@ -24,7 +35,7 @@ fn cpu_sets() -> Vec<(u32, u8)> {
         // SAFETY: the record's type is CpuSet (the only one there is).
         let set = unsafe { &info.Anonymous.CpuSet };
         if set.Group == 0 {
-            sets.push((set.Id, set.EfficiencyClass));
+            sets.push((set.Id, set.LogicalProcessorIndex, set.EfficiencyClass));
         }
         at += info.Size as usize;
     }

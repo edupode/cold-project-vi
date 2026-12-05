@@ -40,6 +40,8 @@ namespace VIctoryLauncher
             new KeyValuePair<string, string>("VICTORY_PORT_CONSTANTS", "0"),
             new KeyValuePair<string, string>("VICTORY_SAFE_COPY", "0"),
             new KeyValuePair<string, string>("VICTORY_CARD_STEPS", "1"),
+            new KeyValuePair<string, string>("VICTORY_SUBMIT_SPLIT", "0"),
+            new KeyValuePair<string, string>("VICTORY_PORT_GUARD", "0"),
         };
 
         static string Detect()

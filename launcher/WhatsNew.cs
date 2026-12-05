@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.60",
+            "  •  More FPS outdoors on every mode: the sending to the card on a thread of its own and a lighter memory watch (43 ms a frame where it was 47 on our test).",
+            "  •  4-6 GB cards (RTX 3050 and 4050 laptops): the game kept under the card's memory, the buffers the CPU writes in the PC's memory, and the 'device removed' with small textures fixed.",
+            "  •  Shaders no longer pile up on your disk: translations nothing used for 21 days are deleted by themselves.",
+            "  •  Edit saves: weapons and ammo, clothes and outfits, garages and car upgrades, health and stamina bars, challenges, collectibles and the map (Xbox Game Trainer).",
+            "",
             "IN 0.3.59",
             "  •  F8: Xbox Game Trainer 1.3.1 inside. MONEY: any amount up to $50,000,000 in your pocket, kept in your saves.",
             "  •  F8: explosions that work, super jump, invisible, no gravity, drunk, bodyguards, people run from you and more.",
@@ -289,6 +295,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.60",
+            "  •  Mais FPS na rua em todos os modos: o envio para a placa numa thread propria e uma vigia da memoria mais leve (43 ms por frame onde eram 47 no nosso teste).",
+            "  •  Placas de 4-6 GB (portateis RTX 3050 e 4050): o jogo fica dentro da memoria da placa, os buffers que o processador escreve vao para a memoria do PC, e o 'device removed' com texturas pequenas foi corrigido.",
+            "  •  Os shaders ja nao se acumulam no disco: traducoes que nada usou em 21 dias sao apagadas sozinhas.",
+            "  •  Editar saves: armas e municao, roupa e conjuntos, garagens e melhorias dos carros, barras de vida e estamina, desafios, colecionaveis e o mapa (Xbox Game Trainer).",
+            "",
             "NA 0.3.59",
             "  •  F8: Xbox Game Trainer 1.3.1 incluido. DINHEIRO: qualquer quantia ate $50.000.000 no bolso, fica nos saves.",
             "  •  F8: explosoes que funcionam, super salto, invisivel, sem gravidade, bebado, guarda-costas, pessoas a fugir de ti e mais.",
@@ -559,6 +571,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.60",
+            "  •  Plus de FPS dehors dans tous les modes : l'envoi à la carte sur son propre thread et une surveillance mémoire plus légère (43 ms par image au lieu de 47 sur notre test).",
+            "  •  Cartes de 4-6 Go (portables RTX 3050 et 4050) : le jeu reste dans la mémoire de la carte, les buffers écrits par le processeur vont dans la mémoire du PC, et le « device removed » avec de petites textures est corrigé.",
+            "  •  Les shaders ne s'accumulent plus sur le disque : les traductions inutilisées depuis 21 jours sont effacées toutes seules.",
+            "  •  Modifier les sauvegardes : armes et munitions, vêtements et tenues, garages et améliorations des voitures, barres de vie et d'endurance, défis, objets à collectionner et la carte (Xbox Game Trainer).",
+            "",
             "DANS LA 0.3.59",
             "  •  F8 : Xbox Game Trainer 1.3.1 inclus. ARGENT : n'importe quel montant jusqu'à 50 000 000 $ en poche, gardé dans tes sauvegardes.",
             "  •  F8 : des explosions qui marchent, super saut, invisible, sans gravité, ivre, gardes du corps, les gens te fuient et plus.",

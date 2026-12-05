@@ -1,10 +1,9 @@
-## Julia's Launcher {tag} is out 💰
+## Julia's Launcher {tag} is out 🚀
 
-💰 **F8 money cheat**: type any amount (up to **$50,000,000**) and it goes straight into your pocket, and it stays in your saves.
-💥 **Explosions that work**, super jump, invisible, no gravity, drunk, bodyguards, people running from you, and more.
-🚗 **Your car**: unbreakable, always clean, make it yours, unlock the cars around; put out the fires around you.
-📍 **GO TO PLACE**: your home mailbox, home safe and a product stash, at the top.
-🎮 F8 is **Xbox Game Trainer 1.3.1** by edupode, which also works on other VIctory builds (and has a save editor): https://github.com/edupode/Xbox-game-trainer
+🚀 **More FPS outdoors, every mode**: sending to the card on a thread of its own and a lighter memory watch (43 ms a frame where it was 47 on our test, no frame generation).
+🎮 **4-6 GB cards** (RTX 3050 / 4050 laptops): the game stays under the card's memory, and the "device removed" with small textures is fixed.
+🧹 **No more shader pile-up**: translations nothing used for 21 days delete themselves, so the cache stops eating your disk.
+💾 **Save editor** (Hardware & ID > Edit saves): weapons and ammo, clothes, garages and car upgrades, health and stamina bars, challenges, collectibles and the map. From **Xbox Game Trainer 1.4.0** by edupode: https://github.com/edupode/Xbox-game-trainer
 
 **Install**
 🔄 On 0.3.29 or newer it installs itself within 5 minutes while the game is closed; older: download it once (below).

@@ -110,7 +110,7 @@ namespace VIctoryLauncher
     class RoundCard : Panel
     {
         public Color Edge = Theme.Rule;
-        public float Radius = 10;
+        public float Radius = 14;
         // Flat: no fill and no frame, only a hairline above and below (its parent's colour behind).
         public bool Flat;
         public RoundCard()
@@ -150,7 +150,7 @@ namespace VIctoryLauncher
             using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, 1, 0, 1, Height);
             if (!fill.Running && fill.V > Height) fill.Set(Height);
             float h = Math.Min(Height, fill.V);
-            if (h > 0.5f) using (var b = new SolidBrush(Theme.Good)) g.FillRectangle(b, 0, 0, 3, h);
+            if (h > 0.5f) using (var b = new SolidBrush(StatusMark.NodeDone)) g.FillRectangle(b, Theme.PsLook ? 0.5f : 0f, 0, Theme.PsLook ? 2f : 3f, h);
         }
     }
     // A status as a drawn mark: a round badge (done, to do, running, not needed, failed) or a small pill with a word.
@@ -192,6 +192,8 @@ namespace VIctoryLauncher
             return 66;
         }
         public static Color ColorOf(int kind) { return kind == 1 ? Theme.Good : kind == 0 ? Theme.Warn : kind == 2 ? Theme.Cyan : kind == 5 ? Theme.Bad : Theme.Dim; }
+        // A done node and the line that grows down the timeline: the light "on" colour on the console look, the good green otherwise.
+        public static Color NodeDone { get { return Theme.PsLook ? Theme.SwitchOn : Theme.Good; } }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -215,15 +217,15 @@ namespace VIctoryLauncher
                 if (fv > 0.01f)
                 {
                     float dd = nd * Fx.Out(fv);
-                    using (var b = new SolidBrush(Theme.Good)) g.FillEllipse(b, nb.X + (nd - dd) / 2f, nb.Y + (nd - dd) / 2f, dd, dd);
+                    using (var b = new SolidBrush(NodeDone)) g.FillEllipse(b, nb.X + (nd - dd) / 2f, nb.Y + (nd - dd) / 2f, dd, dd);
                 }
                 if (burst.Running)
                 {
                     float bk = burst.V, bd = nd * (0.8f + 0.2f * bk);
-                    using (var p = new Pen(Fx.Alpha(Theme.Good, 1f - bk), 2.5f)) g.DrawEllipse(p, nb.X + (nd - bd) / 2f, nb.Y + (nd - bd) / 2f, bd, bd);
+                    using (var p = new Pen(Fx.Alpha(NodeDone, 1f - bk), 2.5f)) g.DrawEllipse(p, nb.X + (nd - bd) / 2f, nb.Y + (nd - bd) / 2f, bd, bd);
                 }
                 using (var f = Theme.UiBold(8f))
-                using (var b = new SolidBrush(Fx.Lerp(c, Theme.OnAccent, fv)))
+                using (var b = new SolidBrush(Fx.Lerp(c, Theme.PsLook ? Theme.KnobOn : Theme.OnAccent, fv)))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                     g.DrawString(Number ?? "", f, b, nb, sf);
                 return;
@@ -308,11 +310,11 @@ namespace VIctoryLauncher
                     g.Clear(Parent != null ? Parent.BackColor : Theme.Back);
                     Theme.Smooth(g);
                     var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-                    Theme.Panel(g, r, Enabled ? (hover || DroppedDown ? Theme.CardHover : Theme.Card) : Theme.Back, DroppedDown ? Theme.Cyan : hover ? Theme.LineStrong : Theme.Line, 10);
+                    Theme.Panel(g, r, Enabled ? (hover || DroppedDown ? Theme.CardHover : Theme.Card) : Theme.Back, DroppedDown ? Theme.Mark : hover ? Theme.LineStrong : Theme.Line, 10);
                     var text = SelectedIndex >= 0 ? GetItemText(SelectedItem) : "";
                     TextRenderer.DrawText(g, text, Font, new Rectangle(12, 0, Width - 38, Height), Enabled ? Theme.Text : Theme.Dim, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                     float cx = Width - 18, cy = Height / 2f;
-                    using (var p = new Pen(Enabled ? Theme.Cyan : Theme.Dim, 1.8f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
+                    using (var p = new Pen(Enabled ? (Theme.PsLook ? Theme.Muted : Theme.Cyan) : Theme.Dim, 1.8f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
                         g.DrawLines(p, new[] { new PointF(cx - 4, cy - 2), new PointF(cx, cy + 2), new PointF(cx + 4, cy - 2) });
                 }
             }
@@ -403,10 +405,10 @@ namespace VIctoryLauncher
             setupHead = Head(L("Setup", "Preparar", "Préparer"), L("Setup", "Preparar", "Préparer"), L("done for you.", "feito por ti.", "fait pour toi."), introText);
             setupHead.RightLabel = L("Progress", "Progresso", "Avancement");
             setupHead.RightValue = L("Checking your PC...", "A verificar o teu PC...", "Vérification de ton PC...");
-            everything = new Pill { Main = true, Text = everyText, Font = new Font("Segoe UI Semibold", 11f), Size = new Size(everyW, 46) };
+            everything = new Pill { Main = true, Text = everyText, Font = new Font("Segoe UI Semibold", Theme.PsLook ? 10f : 11f), Size = new Size(everyW, PageHead.ButtonH) };
             everything.Click += (s, e) => DoEverything();
             setupHead.Controls.Add(everything);
-            Action placeEvery = () => everything.Location = new Point(Math.Max(40, setupHead.Width - 40 - everyW), 84);
+            Action placeEvery = () => everything.Location = new Point(Math.Max(40, setupHead.Width - 40 - everyW), PageHead.ButtonY);
             setupHead.Resize += (s, e) => placeEvery();
             placeEvery();
             page.Controls.Add(setupHead);

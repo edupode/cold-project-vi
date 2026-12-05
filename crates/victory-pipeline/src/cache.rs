@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result};
 
@@ -72,6 +73,54 @@ impl Cache {
     }
 }
 
+/// Notes that the entry at `path` was used now (its time of change, at most once a day), for
+/// [`Cache::prune`]. Failing costs nothing: the entry only looks older than it is.
+pub fn used(path: &Path) {
+    let now = SystemTime::now();
+    let lately = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age < Duration::from_secs(24 * 3600)));
+    if !lately && let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) {
+        let _ = file.set_modified(now);
+    }
+}
+
+impl Cache {
+    /// Deletes the entries last used ([`used`]) more than `unused` before the newest use of any
+    /// entry before `start` (this run's): how many, and their bytes. A cache nobody used for months
+    /// loses nothing, since all of it is as old as its newest entry; what an older build or other
+    /// settings left behind goes once the cache has been used that long without it. An entry that
+    /// is wanted again is converted again.
+    pub fn prune(&self, unused: Duration, start: SystemTime) -> (u64, u64) {
+        let mut entries = Vec::new();
+        // (Entries lie in folders of two hexadecimal digits; nothing else here is ours to delete.)
+        let hex = |name: &std::ffi::OsStr, len: usize| {
+            name.to_str().is_some_and(|n| n.len() == len && n.bytes().all(|b| b.is_ascii_hexdigit()))
+        };
+        for dir in std::fs::read_dir(&self.root).into_iter().flatten().flatten().filter(|d| hex(&d.file_name(), 2)) {
+            for entry in std::fs::read_dir(dir.path()).into_iter().flatten().flatten().filter(|e| hex(&e.file_name(), 62)) {
+                if let Ok(meta) = entry.metadata()
+                    && meta.is_file()
+                    && let Ok(at) = meta.modified()
+                    && at < start
+                {
+                    entries.push((at, meta.len(), entry.path()));
+                }
+            }
+        }
+        let Some(oldest) = entries.iter().map(|e| e.0).max().and_then(|newest| newest.checked_sub(unused)) else {
+            return (0, 0);
+        };
+        let mut gone = (0, 0);
+        for (_, size, path) in entries.into_iter().filter(|e| e.0 < oldest) {
+            if std::fs::remove_file(&path).is_ok() {
+                gone = (gone.0 + 1, gone.1 + size);
+            }
+        }
+        gone
+    }
+}
+
 fn tempfile_in(dir: &Path) -> io::Result<(PathBuf, File)> {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     create_tempfile_in(dir, &COUNTER)
@@ -135,6 +184,31 @@ mod tests {
         assert_eq!(a, b);
         assert_eq!(std::fs::read(&a).unwrap(), b"ABC");
         assert_eq!(conv.runs.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn entries_unused_for_long_go_and_a_cache_left_alone_stays() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = Cache::open(tmp.path().join("cache")).unwrap();
+        let conv = Upper { version: 1, runs: AtomicUsize::new(0) };
+        let day = Duration::from_secs(24 * 3600);
+        let now = SystemTime::now();
+        let aged = |input: &[u8], days: u32| {
+            let path = cache.get_or_convert(&conv, input).unwrap();
+            let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+            file.set_modified(now - day * days).unwrap();
+            path
+        };
+        let other = cache.root.join("notes.txt");
+        std::fs::write(&other, b"x").unwrap();
+        // All of it last used 100 days ago or little before: nothing goes, though this run has used one more.
+        let (old, older) = (aged(b"abc", 100), aged(b"de", 110));
+        let fresh = cache.get_or_convert(&conv, b"now").unwrap();
+        assert_eq!(cache.prune(day * 21, now - day), (0, 0));
+        // Used since without `older`: that goes, with its bytes.
+        used(&old);
+        assert_eq!(cache.prune(day * 21, now + day), (1, 2));
+        assert!(old.is_file() && fresh.is_file() && other.is_file() && !older.exists());
     }
 
     #[test]

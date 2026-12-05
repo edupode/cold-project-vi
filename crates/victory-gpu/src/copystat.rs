@@ -781,6 +781,9 @@ fn log_memory() {
     // budget and use the lines below print.
     if let Some(h) = crate::host::host() {
         h.log_video_memory("with the memory line");
+        if let Some([own, _]) = h.video_memory_groups() {
+            crate::replay::census::log(own[1]);
+        }
     }
     // What else holds memory: the map, on a thread of its own, with every
     // sixth line; and what the shader table and the pipeline library keep.
@@ -894,6 +897,11 @@ fn log_memory() {
         mb(made[5]),
         crate::host::UPLOAD_POOL_STATS[0].load(std::sync::atomic::Ordering::Relaxed),
         crate::host::UPLOAD_POOL_STATS[1].load(std::sync::atomic::Ordering::Relaxed),
+    );
+    let ([back_used, back_made, shared_used, shared_made], idle) = crate::host::reuse::stats();
+    tracing::info!(
+        "memory, buffers of lists used again, since the start: read backs {back_used} (VICTORY_READBACK_POOL), {back_made} made;          uploads the card may fill {shared_used} (VICTORY_SHARED_POOL), {shared_made} made; {:.0} MB kept now",
+        mb(idle)
     );
     tracing::info!(
         "memory, placed textures: {} of them were asked for again with other filler words in their description          (one resource and host copy each since the filler left the key; VICTORY_PLACED_FILLER=1 keeps it)",

@@ -78,6 +78,12 @@ pub fn use_shader_cache(dir: std::path::PathBuf) {
     let _ = dir;
 }
 
+/// Deletes the translations nothing uses any more, beside the run (after [`use_shader_cache`]).
+pub fn prune_shader_cache() {
+    #[cfg(windows)]
+    victory_gpu::shader_cache::prune_shader_cache();
+}
+
 pub(crate) fn module() -> HleModule {
     HleModule {
         name: "d3d12x",

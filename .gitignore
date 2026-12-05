@@ -87,6 +87,9 @@ Thumbs.db
 /server/hardware-worker/.wrangler/
 /Julia's Launcher.exe
 /Julia's Launcher.old.exe
+# Xbox Game Trainer's files, taken from its latest release when the launcher is built (also covered by *.dll / *.exe)
+/launcher/victory_cheats.dll
+/launcher/XboxGameTrainer.exe
 /reports/
 /server/release-signer/.wrangler/
 # NVIDIA's own files (Get-NVIDIA-DLSS.cmd fetches them from NVIDIA; never part of this repository)
@@ -97,3 +100,4 @@ Thumbs.db
 /victory-settings.txt
 /victory-settings.*.txt
 __pycache__/
+/target-ship/

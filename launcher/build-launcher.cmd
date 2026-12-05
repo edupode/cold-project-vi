@@ -21,6 +21,10 @@ set RES=!RES! "/resource:%~dp0..\scripts\rt_off_hashes.txt,rt_off_hashes.txt"
 rem The F8 cheats: Xbox Game Trainer's DLL (by edupode), put beside the engine before each game (Cheats.cs). The release
 rem workflow takes it from github.com/edupode/Xbox-game-trainer's latest release into launcher\victory_cheats.dll.
 if exist "%~dp0victory_cheats.dll" set RES=!RES! "/resource:%~dp0victory_cheats.dll,victory_cheats.dll"
+rem The save editor: Xbox Game Trainer's program (XboxGameTrainer.exe --save-editor), run by the save library's "Edit saves"
+rem (SaveLibrary.cs). The release workflow takes it from the same release into launcher\XboxGameTrainer.exe; without it
+rem the button opens the trainer's releases page.
+if exist "%~dp0XboxGameTrainer.exe" set RES=!RES! "/resource:%~dp0XboxGameTrainer.exe,XboxGameTrainer.exe"
 "%CSC%" /nologo /target:winexe /optimize+ /win32icon:"%~dp0icon.ico" /out:"%OUT%" ^
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.VisualBasic.dll ^
   /reference:System.Core.dll /reference:System.Data.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll ^

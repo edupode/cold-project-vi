@@ -37,8 +37,9 @@ o jogo a partir da **tua própria cópia legal**, no Windows, através do
 [VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
 e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades (02/12/2026, 0.3.59)
+### Novidades (05/12/2026, 0.3.60)
 
+- **0.3.60:** mais FPS na rua em todos os modos (o envio para a placa numa thread própria e uma vigia da memória mais leve: 43 ms por frame onde eram 47 no nosso teste, sem frame generation); placas de 4-6 GB (portáteis RTX 3050 / 4050) dentro da sua memória e o "device removed" com texturas pequenas corrigido; a cache de shaders apaga o que nada usou em 21 dias; as abas novas do editor de saves (armas, roupa, carros, barras, progresso, mapa) do Xbox Game Trainer 1.4.0.
 - **0.3.59:** o F8 é o Xbox Game Trainer 1.3.1: **cheat de dinheiro** (qualquer quantia até $50.000.000 no bolso, fica nos saves), explosões que funcionam e mais de 20 cheats novos (super salto, invisível, sem gravidade, bêbado, guarda-costas, carro indestrutível, um carro passa a ser teu, destrancar os carros à volta, a caixa do correio e o cofre de casa em IR PARA UM SÍTIO...).
 
 - **0.3.58:** Linux e Steam Deck através do Proton ou do Wine, com um launcher para Linux (`linux/README.md`); 1440p, 2K e 4K abrem mesmo o jogo nesse tamanho (como Series X); o motor alternativo AMD volta a descarregar-se; três interruptores novos nos Ajustes avançados (juntos, cerca de 9% mais FPS a conduzir).
@@ -188,6 +189,8 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.60:** VICTORY_SUBMIT_SPLIT e VICTORY_PORT_GUARD ligados em todos os modos (sixmoon 845f2d3; 46,9 -> 44,6 e 46,1 -> 43,3 ms por frame na rua), as portas do journal e da varredura da Leila (cerca de 1 ms), filas por thread para o que espera pela placa, folga no orçamento das placas pequenas e buffers de envio na memória do PC (depois do Darner), limpeza da cache de shaders ao fim de 21 dias, o editor de saves do Xbox Game Trainer 1.4.0.
 
 **0.3.59:** o F8 é o Xbox Game Trainer 1.3.1 (a 0.3.58 trazia o 1.1.1 teste 2): dinheiro até $50.000.000 por caixa no bolso, fica nos saves (o trainer tira o limite de $20.000 do jogo antes de o save carregar); explosões que funcionam; mais de 20 cheats novos.
 

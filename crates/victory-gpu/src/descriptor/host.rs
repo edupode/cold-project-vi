@@ -5224,7 +5224,9 @@ fn make_twinned(
                 if copy.base > 0
                     && let Some(desc) = &mut desc
                 {
-                    from_base(desc, copy.base);
+                    // SAFETY: a live resource.
+                    let levels = u32::from(unsafe { texture.GetDesc() }.MipLevels);
+                    from_base(desc, copy.base, levels);
                 }
                 // SAFETY: a live texture and a slot of our heap.
                 unsafe {
@@ -5364,20 +5366,38 @@ fn make_twinned(
 }
 
 /// The view `desc` of a texture, of a host copy of its levels from `base`
-/// on (`crate::resource::held_only`). What it shows of larger ones, if any,
-/// is left out.
-fn from_base(desc: &mut D3D12_SHADER_RESOURCE_VIEW_DESC, base: u32) {
-    if desc.ViewDimension != D3D12_SRV_DIMENSION_TEXTURE2D {
-        return;
+/// on (`crate::resource::held_only`, `crate::resource::texture_max`), which
+/// has `levels` levels. What it shows of larger ones is left out: a view that
+/// starts above the copy starts at its level 0 and shows as many levels fewer,
+/// never more than the copy has. Of a 2D view or a 2D array view (the title
+/// views 2D textures either way): an array view left as it was asked for
+/// levels the copy has not, and the host refuses that by removing the device
+/// (0x887A0001; every loss of VI-YG94-2NE4's RTX 3050, 0.3.59, was with
+/// `VICTORY_TEXTURE_MAX=256`). After Darner (GPL-3.0-or-later, tyr0nsur/Darner
+/// e3dc83a, `from_base`).
+fn from_base(desc: &mut D3D12_SHADER_RESOURCE_VIEW_DESC, base: u32, levels: u32) {
+    let levels = levels.max(1);
+    let shift = |most: &mut u32, mips: &mut u32, min_lod: &mut f32| {
+        let lost = base.saturating_sub(*most);
+        *most = most.saturating_sub(base).min(levels - 1);
+        if *mips != u32::MAX {
+            *mips = mips.saturating_sub(lost).max(1).min(levels - *most);
+        }
+        *min_lod = (*min_lod - base as f32).max(0.0);
+    };
+    match desc.ViewDimension {
+        D3D12_SRV_DIMENSION_TEXTURE2D => {
+            // SAFETY: the member its dimension says.
+            let t = unsafe { &mut desc.Anonymous.Texture2D };
+            shift(&mut t.MostDetailedMip, &mut t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        D3D12_SRV_DIMENSION_TEXTURE2DARRAY => {
+            // SAFETY: the member its dimension says.
+            let t = unsafe { &mut desc.Anonymous.Texture2DArray };
+            shift(&mut t.MostDetailedMip, &mut t.MipLevels, &mut t.ResourceMinLODClamp);
+        }
+        _ => {}
     }
-    // SAFETY: the member its dimension says.
-    let t = unsafe { &mut desc.Anonymous.Texture2D };
-    let lost = base.saturating_sub(t.MostDetailedMip);
-    t.MostDetailedMip = t.MostDetailedMip.saturating_sub(base);
-    if t.MipLevels != u32::MAX {
-        t.MipLevels = t.MipLevels.saturating_sub(lost).max(1);
-    }
-    t.ResourceMinLODClamp = (t.ResourceMinLODClamp - base as f32).max(0.0);
 }
 
 /// Writes of a slot with another view of the placed texture it showed,
@@ -6001,7 +6021,7 @@ mod tests {
         let view = |first, levels, clamp| {
             let mut desc = srv_desc(&[98, 4, 5768, 0, first, levels, 0, 0, 0, 0]);
             desc.Anonymous.Texture2D.ResourceMinLODClamp = clamp;
-            from_base(&mut desc, 3);
+            from_base(&mut desc, 3, 9);
             // SAFETY: the member its dimension says.
             let t = unsafe { desc.Anonymous.Texture2D };
             (t.MostDetailedMip, t.MipLevels, t.ResourceMinLODClamp)
@@ -6010,6 +6030,73 @@ mod tests {
         assert_eq!(view(5, u32::MAX, 5.5), (2, u32::MAX, 2.5));
         // (Two levels the copy has not.)
         assert_eq!(view(1, 4, 0.0), (0, 2, 0.0));
+    }
+
+    /// A 2D array view of a 2D texture (what the title uses for some) counts
+    /// from the copy's first level too, and no view asks for levels the copy
+    /// has not.
+    #[test]
+    fn array_views_never_ask_for_levels_a_smaller_copy_has_not() {
+        // The title's view of a 2048x2048 texture's 12 levels; the copy
+        // begins at level 3 (`VICTORY_TEXTURE_MAX=256`) and has 9.
+        for dimension in [4, 5] {
+            let mut desc = srv_desc(&[98, dimension, 5768, 0, 0, 12, 0, 1, 0, 0]);
+            from_base(&mut desc, 3, 9);
+            // SAFETY: the first two members are at the same place in both.
+            let t = unsafe { desc.Anonymous.Texture2D };
+            assert_eq!((t.MostDetailedMip, t.MipLevels), (0, 9), "dimension {dimension}");
+            let mut past = srv_desc(&[98, dimension, 5768, 0, 2, 6, 0, 1, 0, 0]);
+            from_base(&mut past, 1, 4);
+            // SAFETY: as above.
+            let t = unsafe { past.Anonymous.Texture2D };
+            assert_eq!((t.MostDetailedMip, t.MipLevels), (1, 3), "dimension {dimension}");
+        }
+    }
+
+    /// On the card: the array view as it was before [`from_base`] knew arrays
+    /// removes the device, the one it makes now does not. On a device of its
+    /// own, as the first is lost on purpose.
+    #[test]
+    fn an_array_view_of_a_smaller_copy_keeps_the_device() {
+        let made = |fixed: bool| -> Option<windows::core::Result<()>> {
+            // SAFETY: plain creation and queries on a device of this test's.
+            unsafe {
+                let mut device: Option<ID3D12Device> = None;
+                D3D12CreateDevice(None, windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0, &mut device).ok()?;
+                let device = device?;
+                let mut texture: Option<ID3D12Resource> = None;
+                let desc = D3D12_RESOURCE_DESC {
+                    Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                    Width: 256,
+                    Height: 256,
+                    DepthOrArraySize: 1,
+                    MipLevels: 9,
+                    Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_BC7_UNORM,
+                    SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    ..Default::default()
+                };
+                let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
+                device
+                    .CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON, None, &mut texture)
+                    .ok()?;
+                let slots: ID3D12DescriptorHeap = device
+                    .CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
+                        Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+                        NumDescriptors: 1,
+                        ..Default::default()
+                    })
+                    .ok()?;
+                let mut view = srv_desc(&[98, 5, 5768, 0, 0, 12, 0, 1, 0, 0]);
+                if fixed {
+                    from_base(&mut view, 3, 9);
+                }
+                device.CreateShaderResourceView(texture.as_ref(), Some(&view), slots.GetCPUDescriptorHandleForHeapStart());
+                Some(device.GetDeviceRemovedReason())
+            }
+        };
+        let Some(fixed) = made(true) else { return };
+        assert!(fixed.is_ok(), "{fixed:?}");
+        println!("the view as it was before: {:?}", made(false));
     }
 
     /// 2D textures and arrays have a neutral stand-in, others a null view.

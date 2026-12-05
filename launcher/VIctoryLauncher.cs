@@ -118,7 +118,7 @@ namespace VIctoryLauncher
                         if (line.StartsWith("theme=")) return line.Substring(6).Trim();
             }
             catch (Exception) { }
-            return "plum";
+            return Theme.Default;
         }
     }
 
@@ -322,7 +322,8 @@ namespace VIctoryLauncher
             foreach (var p in pages) { p.Dock = DockStyle.Fill; p.Visible = false; content.Controls.Add(p); }
             Controls.Add(main);
             Controls.Add(SideBar());
-            Controls.Add(TopBar());
+            // The console look has no top bar: the name and version head the Play page, the links sit in the side bar.
+            if (!Theme.PsLook) Controls.Add(TopBar());
 
             LoadSettings();
             DetectSystem();
@@ -463,10 +464,10 @@ namespace VIctoryLauncher
                 Theme.Smooth(g);
                 // The mark: "VI" on a small butter tile, then the launcher's name over its version.
                 var tile = new RectangleF(16, 13, 26, 26);
-                using (var path = Theme.Round(tile, 7))
-                using (var b = new SolidBrush(Theme.Cyan)) g.FillPath(b, path);
-                using (var f = new Font("Segoe UI Black", 8.5f))
-                using (var b = new SolidBrush(Theme.OnAccent))
+                using (var path = Theme.Round(tile, 8))
+                using (var b = new SolidBrush(Theme.MainFill)) g.FillPath(b, path);
+                using (var f = new Font(Theme.PsLook ? "Segoe UI Semibold" : "Segoe UI Black", 8.5f))
+                using (var b = new SolidBrush(Theme.MainInk))
                 using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
                     g.DrawString("VI", f, b, tile, sf);
                 Theme.Meta(g, "Julia's Launcher", "v" + Updater.Version, Theme.Muted, new RectangleF(54, 9, 240, 34), StringAlignment.Near);
@@ -486,8 +487,117 @@ namespace VIctoryLauncher
             return bar;
         }
 
+        // The console look's side bar: icon and name rows (the picked one filled), then at its foot the update notice,
+        // Send errors, the Discord and GitHub links, the theme picker, the language as a segmented switch and a tiny
+        // line of the version and the graphics API.
+        Control FlatSideBar()
+        {
+            var side = new Panel { Dock = DockStyle.Left, Width = 204, BackColor = Theme.Side };
+            int ruleY = 0;
+            side.Paint += (s, e) => {
+                using (var p = new Pen(Theme.Line))
+                {
+                    e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height);
+                    if (ruleY > 0) e.Graphics.DrawLine(p, 12, ruleY, side.Width - 13, ruleY);
+                }
+            };
+            string[] names = { L("Play", "Jogar"), L("Performance", "Desempenho"), L("Shaders", "Shaders"), L("Controls", "Controlos"),
+                L("Setup", "Preparar"), L("Hardware & ID", "Hardware e ID"), L("Updates", "Atualizacoes"), L("Help", "Ajuda") };
+            string[] icons = { "play", "gauge", "layers", "pad", "check", "chip", "download", "help" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                int k = i;
+                var b = new NavButton { Glyph = (i + 1).ToString("00"), Icon = icons[i], Text = names[i], Size = new Size(180, 38), Location = new Point(12, 18 + i * 42) };
+                b.Click += (s, e) => Show(k);
+                nav.Add(b);
+                side.Controls.Add(b);
+            }
+            var tips2 = new ToolTip();
+            updateBadge = new Label { Text = "", AutoSize = true, ForeColor = Theme.Good, BackColor = Theme.Side, Font = Theme.Mono(8.25f), Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            updateBadge.Click += (s, e) => Show(PageUpdates);
+            side.Controls.Add(updateBadge);
+            var report = new Pill { Text = L("Send errors (GitHub / Discord)", "Enviar erros (GitHub / Discord)"), Font = Theme.Ui(8.75f), Size = new Size(180, 36), Location = new Point(12, 0), BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            report.Click += (s, e) => ReportErrors();
+            side.Controls.Add(report);
+            // The links the top bar has on the other themes: the name, and what it is as the tooltip.
+            string[][] linkText = {
+                new[] { "Discord", L("Chat and help", "Conversa e ajuda", "Discussion et aide") },
+                new[] { "GitHub", L("Source on GitHub", "Codigo no GitHub", "Code sur GitHub") },
+            };
+            string[] linkUrl = { DiscordInvite, RepoUrl };
+            var links = new NavButton[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var url = linkUrl[i];
+                links[i] = new NavButton { Small = true, Icon = "external", Text = linkText[i][0], Size = new Size(180, 30), Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+                links[i].Click += (s, e) => OpenUrl(url);
+                tips2.SetToolTip(links[i], linkText[i][1]);
+                side.Controls.Add(links[i]);
+            }
+            // The theme picker: one circle per theme; a click saves it (launcher.ini theme=) and opens the launcher again in it.
+            int lang = Fr ? 2 : Pt ? 1 : 0;
+            var themeLabel = new Label { Text = L("Theme", "Tema", "Thème") + " · " + Theme.Label(Theme.Current, lang), Font = Theme.Ui(8.25f), ForeColor = Theme.Muted, AutoSize = true, BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            side.Controls.Add(themeLabel);
+            var dots = new List<ThemeDot>();
+            var dotTips = new ToolTip();
+            foreach (var name in Theme.Names)
+            {
+                var n = name;
+                var d = new ThemeDot { ThemeName = n, Size = new Size(26, 26), BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+                dotTips.SetToolTip(d, Theme.Label(n, lang));
+                d.MouseEnter += (s, e) => themeLabel.Text = L("Theme", "Tema", "Thème") + " · " + Theme.Label(n, lang);
+                d.MouseLeave += (s, e) => themeLabel.Text = L("Theme", "Tema", "Thème") + " · " + Theme.Label(Theme.Current, lang);
+                d.Click += (s, e) => { if (n == Theme.Current) return; WriteSetting("theme", n); SaveSettings(); RestartLauncher(); };
+                dots.Add(d);
+                side.Controls.Add(d);
+            }
+            // The language: EN | PT | FR, and a fourth segment for the translation files (Languages.cs) when there
+            // are any; it opens their list. A choice is saved and the launcher opens again in it.
+            var languages = Languages();
+            var more = languages.Where(l => l.Key != "en" && l.Key != "pt" && l.Key != "fr").ToList();
+            var segs = new List<string> { "EN", "PT", "FR" };
+            bool other = Lang != "en" && Lang != "pt" && Lang != "fr";
+            if (more.Count > 0) segs.Add(other ? Lang.ToUpperInvariant() : "···");
+            var langSwitch = new Segmented { Items = segs.ToArray(), Size = new Size(180, 30), Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                Selected = Lang == "en" ? 0 : Lang == "pt" ? 1 : Lang == "fr" ? 2 : 3 };
+            var langMenu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
+            foreach (var l in more)
+            {
+                var code = l.Key;
+                var item = new ToolStripMenuItem(l.Value) { Checked = code == Lang };
+                item.Click += (s, e) => { if (code == Lang) return; SetLanguage(code); SaveSettings(); RestartLauncher(); };
+                langMenu.Items.Add(item);
+            }
+            langSwitch.Picked = k => {
+                if (k >= 3) { langMenu.Show(langSwitch, new Point(langSwitch.Width - langMenu.PreferredSize.Width, -langMenu.PreferredSize.Height)); return; }
+                var code = new[] { "en", "pt", "fr" }[k];
+                if (code == Lang) return;
+                SetLanguage(code); SaveSettings(); RestartLauncher();
+            };
+            var langTips = new ToolTip();
+            langTips.SetToolTip(langSwitch, string.Join("  ·  ", languages.Select(l => l.Value).ToArray()));
+            side.Controls.Add(langSwitch);
+            var tech = new Label { Text = "v" + Updater.Version + "  ·  D3D12 · SM 6.6", Font = Theme.Mono(7.75f), ForeColor = Theme.Faint, AutoSize = true, BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            side.Controls.Add(tech);
+            side.Resize += (s, e) => {
+                int h = side.Height;
+                tech.Location = new Point((side.Width - tech.Width) / 2, h - 28);
+                langSwitch.Location = new Point(12, h - 66);
+                for (int i = 0; i < dots.Count; i++) dots[i].Location = new Point(12 + (180 - dots.Count * 30 + 4) / 2 + i * 30, h - 102);
+                themeLabel.Location = new Point(14, h - 124);
+                ruleY = h - 136;
+                links[1].Location = new Point(12, h - 176);
+                links[0].Location = new Point(12, h - 208);
+                report.Location = new Point(12, h - 252);
+                updateBadge.Location = new Point(16, h - 276);
+                side.Invalidate();
+            };
+            return side;
+        }
+
         Control SideBar()
         {
+            if (Theme.PsLook) return FlatSideBar();
             var side = new Panel { Dock = DockStyle.Left, Width = 216, BackColor = Theme.Side };
             side.Paint += (s, e) => { using (var p = new Pen(Theme.Rule)) e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height); };
             string[][] items = {
@@ -503,12 +613,12 @@ namespace VIctoryLauncher
             for (int i = 0; i < items.Length; i++)
             {
                 int k = i;
-                var b = new NavButton { Glyph = (i + 1).ToString("00"), Text = items[i][1], Size = new Size(200, 38), Location = new Point(8, 24 + i * 40) };
+                var b = new NavButton { Glyph = (i + 1).ToString("00"), Text = items[i][1], Size = new Size(200, 42), Location = new Point(8, 22 + i * 46) };
                 b.Click += (s, e) => Show(k);
                 nav.Add(b);
                 side.Controls.Add(b);
             }
-            var report = new Pill { Text = L("Send errors (GitHub / Discord)", "Enviar erros (GitHub / Discord)"), Size = new Size(184, 34), Location = new Point(16, 0), BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            var report = new Pill { Text = L("Send errors (GitHub / Discord)", "Enviar erros (GitHub / Discord)"), Size = new Size(200, 34), Location = new Point(12, 0), BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
             report.Click += (s, e) => ReportErrors();
             side.Controls.Add(report);
             // The language: a button with the current one's name that opens the list of every language there is
@@ -527,7 +637,7 @@ namespace VIctoryLauncher
             }
             langButton.Click += (s, e) => langMenu.Show(langButton, new Point(0, -langMenu.PreferredSize.Height));
             side.Controls.Add(langButton);
-            var tech = new Label { Text = "D3D12 · SM 6.6", Font = Theme.Mono(8f), ForeColor = Theme.Dim, AutoSize = true, BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            var tech = new Label { Text = "D3D12 · SM 6.6", Font = Theme.Ui(8f), ForeColor = Theme.Faint, AutoSize = true, BackColor = Theme.Side, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
             side.Controls.Add(tech);
             // The theme picker: one circle per theme; a click saves it (launcher.ini theme=) and opens the launcher again in it.
             int lang = Fr ? 2 : Pt ? 1 : 0;
@@ -548,7 +658,7 @@ namespace VIctoryLauncher
             }
             side.Resize += (s, e) => {
                 themeLabel.Location = new Point(18, side.Height - 152);
-                for (int i = 0; i < dots.Count; i++) dots[i].Location = new Point(14 + i * 37, side.Height - 128);
+                for (int i = 0; i < dots.Count; i++) dots[i].Location = new Point(14 + i * 32, side.Height - 128);
             };
             side.Resize += (s, e) => {
                 report.Top = side.Height - 200;
@@ -580,6 +690,8 @@ namespace VIctoryLauncher
         Panel Page()
         {
             var page = new Panel { BackColor = Theme.Back, AutoScroll = true, Padding = new Padding(24, 20, 24, 20) };
+            // Dark scroll bars on the dark themes (Windows 10 1809 and later).
+            if (Theme.Dark) Kit.Dark(page, "DarkMode_Explorer");
             // A poster (the head of a page) always spans the page's whole width, glow to the edges.
             Action stretch = () => {
                 int w = page.ClientSize.Width, off = page.AutoScrollPosition.X;
@@ -599,7 +711,7 @@ namespace VIctoryLauncher
         PageHead Head(string eyeValue, string heavy, string accent, string sub)
         {
             var h = new PageHead { Location = new Point(0, 0), Eye = "Julia's Launcher", EyeValue = eyeValue, Title = heavy, Accent = accent, Sub = sub };
-            using (var f = Theme.Ui(10f)) h.Height = 150 + (string.IsNullOrEmpty(sub) ? 0 : Kit.TextH(sub, f, h.SubWidth) + 8);
+            using (var f = Theme.Ui(Theme.PsLook ? 9.5f : 10f)) h.Height = PageHead.HeightFor(string.IsNullOrEmpty(sub) ? 0 : Kit.TextH(sub, f, h.SubWidth));
             return h;
         }
 
@@ -624,7 +736,7 @@ namespace VIctoryLauncher
             footMeta = new FootMeta { Location = new Point(0, 1), Size = new Size(400, 62),
                 Labels = new[] { L("State", "Estado", "État"), L("Preset", "Predefinicao", "Préréglage"), L("Engine", "Motor", "Moteur"), L("Hardware", "Hardware", "Matériel"), L("Next step", "Proximo passo", "Prochaine étape") } };
             foot.Controls.Add(footMeta);
-            closeButton = new Pill { Text = L("Close game", "Fechar o jogo"), Size = new Size(160, 44), Visible = false };
+            closeButton = new Pill { Text = L("Close game", "Fechar o jogo"), Size = new Size(160, Theme.PsLook ? 40 : 44), Visible = false };
             closeButton.Click += (s, e) => {
                 if (State() == GameState.Running && MessageBox.Show(this, L("Close the game now? What was not saved is lost.", "Fechar o jogo agora? O que nao foi guardado perde-se."),
                     "Julia's Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -632,15 +744,16 @@ namespace VIctoryLauncher
                 Refresh2();
             };
             foot.Controls.Add(closeButton);
-            playButton = new Pill { Main = true, Shine = true, Text = L("Play  →", "Jogar  →", "Jouer  →"), Size = new Size(190, 44), Font = new Font("Segoe UI Semibold", 12f) };
+            playButton = new Pill { Main = true, Shine = true, Text = L("Play  →", "Jogar  →", "Jouer  →"), Size = Theme.PsLook ? new Size(190, 40) : new Size(190, 44), Font = new Font("Segoe UI Semibold", Theme.PsLook ? 10.5f : 12f) };
             playButton.Click += (s, e) => Play();
             foot.Controls.Add(playButton);
             foot.Paint += (s, e) => { using (var p = new Pen(Theme.Rule)) e.Graphics.DrawLine(p, 0, 0, foot.Width, 0); };
             layoutFoot = () => {
                 int right = foot.Width - 40;
                 // On the Play page PLAY is on the poster; here it is at the right end.
-                if (playButton.Parent == foot) { playButton.Location = new Point(right - playButton.Width, 10); right = playButton.Left - 12; }
-                if (closeButton.Visible) { closeButton.Location = new Point(right - closeButton.Width, 10); right = closeButton.Left - 12; }
+                int by = Theme.PsLook ? 12 : 10;
+                if (playButton.Parent == foot) { playButton.Location = new Point(right - playButton.Width, by); right = playButton.Left - 12; }
+                if (closeButton.Visible) { closeButton.Location = new Point(right - closeButton.Width, by); right = closeButton.Left - 12; }
                 footMeta.Width = Math.Max(100, right - 8);
             };
             foot.Resize += (s, e) => layoutFoot();
@@ -652,7 +765,8 @@ namespace VIctoryLauncher
         void PlacePlayButton(int page)
         {
             if (banner == null || footPanel == null) return;
-            if (page == PagePlay)
+            // The console look keeps PLAY in the bar at the foot on every page.
+            if (page == PagePlay && !Theme.PsLook)
             {
                 if (playButton.Parent != banner)
                 {
@@ -664,8 +778,8 @@ namespace VIctoryLauncher
             }
             else if (playButton.Parent != footPanel)
             {
-                playButton.Size = new Size(190, 44);
-                playButton.Font = new Font("Segoe UI Semibold", 12f);
+                playButton.Size = Theme.PsLook ? new Size(190, 40) : new Size(190, 44);
+                playButton.Font = new Font("Segoe UI Semibold", Theme.PsLook ? 10.5f : 12f);
                 footPanel.Controls.Add(playButton);
             }
             if (layoutFoot != null) layoutFoot();
@@ -780,7 +894,7 @@ namespace VIctoryLauncher
             // Setup, the readiness steps as milestone chips on the rings, the hardware along the bottom rule
             // (Refresh2 and UpdateBanner fill them in). The strip of checks stays as the steps' data, not drawn.
             statusStrip = new StatusStrip();
-            banner = new Hero { Location = new Point(0, 0), Size = new Size(2 * X + W, Hero.Rows),
+            banner = new Hero { Location = new Point(0, 0), Size = new Size(2 * X + W, Hero.RowsNow), Build = "v" + Updater.Version,
                 // (The name and the version are in the top bar already: the poster names the page.)
                 Brand = L("Play", "Jogar", "Jouer"), BrandValue = L("Everything the game needs, checked", "Tudo o que o jogo precisa, verificado", "Tout ce qu'il faut au jeu, vérifié"),
                 StepsTitle = L("Ready to play", "Pronto para jogar", "Prêt à jouer"),
@@ -793,6 +907,22 @@ namespace VIctoryLauncher
             heroGhost.Click += (s, e) => Show(PageSetup);
             heroAuto = new Pill { Link = true, Text = "Auto-Setup", Font = Theme.Ui(10f), Size = new Size(104, 32), Location = new Point(X + 212 + heroGhost.Width + 10, HeroButtonsY + 8) };
             heroAuto.Click += (s, e) => { Show(PageSetup); DoEverything(); };
+            if (Theme.PsLook)
+            {
+                // The console look: both as small outlined buttons at the right of the checks' card.
+                heroAuto.Link = false;
+                heroAuto.Font = heroGhost.Font = Theme.Ui(9f);
+                heroAuto.Size = new Size(Kit.PillW("Auto-Setup", 9f, 100), 32);
+                heroGhost.Size = new Size(Math.Max(Kit.PillW(L("Fix it", "Corrigir", "Corriger"), 9f, 90), Kit.PillW(L("Setup", "Preparar", "Préparer"), 9f, 90)), 32);
+                Action placeHero = () => {
+                    int right = banner.Width - 40 - 10, top = Hero.FlatCardY + (Hero.FlatCardH - 32) / 2;
+                    heroGhost.Location = new Point(right - heroGhost.Width, top);
+                    heroAuto.Location = new Point(heroGhost.Left - 8 - heroAuto.Width, top);
+                    banner.CardButtonsW = right + 10 - heroAuto.Left;
+                };
+                banner.Resize += (s, e) => placeHero();
+                placeHero();
+            }
             banner.Controls.Add(heroGhost); banner.Controls.Add(heroAuto);
             page.Controls.Add(banner);
             // What is missing (Windows settings, Resizable BAR, shaders): the poster's sentence says it; these
@@ -800,7 +930,7 @@ namespace VIctoryLauncher
             warnPanel = new Panel(); warnText = new Label(); warnFix = new Pill();
             warnFix.Click += (s, e) => Show(PageSetup);
 
-            int y = Hero.Rows + 28;
+            int y = Hero.RowsNow + (Theme.PsLook ? 22 : 28);
 
             // Game: the folder as one line with an underline, Auto-detect and Browse, what was found under it.
             gameHeading = new Heading(L("Game", "Jogo", "Jeu")) { Hair = false };
@@ -887,11 +1017,21 @@ namespace VIctoryLauncher
                 page.Controls.Add(c);
             }
             y += 90;
-            modeInfo = new Label { Location = new Point(X, y), Size = new Size(W - 500, 52), ForeColor = Theme.Soft, BackColor = Theme.Back, Font = Theme.Ui(9f) };
+            // What a run will use, as monospace chips (Refresh2: RunChips), and Advanced Tweaks at the right.
+            chipRow = new ChipRow { Location = new Point(X, y), Size = new Size(W, 52) };
+            var tweaks = new Pill { Text = L("Advanced Tweaks", "Ajustes avancados", "Réglages avancés") + "  →", Size = new Size(Kit.PillW(L("Advanced Tweaks", "Ajustes avancados", "Réglages avancés") + "  →", 9.5f, 160), 32) };
+            tweaks.Click += (s, e) => Show(PageCustom);
+            chipRow.Controls.Add(tweaks);
+            Action placeTweaks = () => { tweaks.Location = new Point(chipRow.Width - 10 - tweaks.Width, (chipRow.Height - tweaks.Height) / 2); chipRow.RightRoom = tweaks.Width + 20; };
+            chipRow.Resize += (s, e) => placeTweaks();
+            placeTweaks();
+            page.Controls.Add(chipRow);
+            y += 66;
+            modeInfo = new Label { Location = new Point(X, y), Size = new Size(W - 404, 68), ForeColor = Theme.Soft, BackColor = Theme.Back, Font = Theme.Ui(Theme.PsLook ? 8.75f : 9f) };
             page.Controls.Add(modeInfo);
             // Version 1 or 2 of the mode picked (Beefy PC mode 1 / 2, and every other mode the same).
-            version1 = new Pill { Text = L("Version 1 · more FPS", "Versao 1 · mais FPS", "Version 1 · plus d'IPS"), Location = new Point(X + W - 474, y + 8), Size = new Size(230, 34) };
-            version2 = new Pill { Text = L("Version 2 · smoother", "Versao 2 · mais suave", "Version 2 · plus fluide"), Location = new Point(X + W - 234, y + 8), Size = new Size(234, 34) };
+            version1 = new Pill { Text = L("Version 1 · more FPS", "Versao 1 · mais FPS", "Version 1 · plus d'IPS"), Location = new Point(X + W - 376, y + 8), Size = new Size(184, 34) };
+            version2 = new Pill { Text = L("Version 2 · smoother", "Versao 2 · mais suave", "Version 2 · plus fluide"), Location = new Point(X + W - 184, y + 8), Size = new Size(184, 34) };
             Action<string> pickVersion = v => { WriteSetting("mode_version", v); ManualChoice(); ShowVersion(); SaveSettings(); Refresh2(); };
             version1.Click += (s, e) => pickVersion("1");
             version2.Click += (s, e) => pickVersion("2");
@@ -903,16 +1043,13 @@ namespace VIctoryLauncher
             page.Controls.Add(version1);
             page.Controls.Add(version2);
             ShowVersion();
-            y += 66;
+            y += 80;
 
             // Launch options: three columns of flat rows (title, one muted line, the switch), a hairline between rows.
-            page.Controls.Add(new Heading(L("Launch options", "Opcoes de arranque", "Options de lancement")) { Location = new Point(X, y), Width = W - 370, Hair = false });
-            var best = new Pill { Text = L("Automatic for this PC", "Automatico para este PC", "Automatique pour ce PC"), Location = new Point(X + W - 354, y - 3), Size = new Size(200, 32) };
+            page.Controls.Add(new Heading(L("Launch options", "Opcoes de arranque", "Options de lancement")) { Location = new Point(X, y), Width = W - 216, Hair = false });
+            var best = new Pill { Text = L("Automatic for this PC", "Automatico para este PC", "Automatique pour ce PC"), Location = new Point(X + W - 200, y - 3), Size = new Size(200, 32) };
             best.Click += (s, e) => { WriteSetting("auto", "1"); AutoBest(true); };
             page.Controls.Add(best);
-            var tweaks = new Pill { Text = L("Advanced Tweaks", "Ajustes avancados", "Réglages avancés"), Location = new Point(X + W - 146, y - 3), Size = new Size(146, 32) };
-            tweaks.Click += (s, e) => Show(PageCustom);
-            page.Controls.Add(tweaks);
             y += 44;
             // Three groups side by side: what you see, how fast it runs, picture fixes that cost speed.
             Func<int, int> colLeft = c0 => (int)Math.Round(c0 * (W + 28) / 3.0);
@@ -1180,17 +1317,12 @@ namespace VIctoryLauncher
             vramList.Columns.Add(L("Video memory", "VRAM"), 130, HorizontalAlignment.Right);
             vramList.Columns.Add("RAM", 110, HorizontalAlignment.Right);
             vramList.Columns.Add(L("Note", "Nota"), 400);
-            DarkHeader(vramList);
-            // The note column takes what the other three leave.
-            vramList.Resize += (s, e) => {
-                int rest = vramList.ClientSize.Width - vramList.Columns[0].Width - vramList.Columns[1].Width - vramList.Columns[2].Width;
-                if (rest > 120) vramList.Columns[3].Width = rest;
-            };
+            // (The note column takes what the other three leave: DarkHeader.)
+            var under = DarkHeader(vramList);
             // Nothing big found: the empty list says so.
             vramEmpty = new Label { Text = L("No app is holding much video memory or RAM.", "Nenhuma app ocupa muita VRAM ou RAM.", "Aucune appli n'occupe beaucoup de VRAM ou de RAM."),
-                TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Dim, BackColor = Theme.Card, Location = new Point(0, 40), Size = new Size(W, 60), Visible = false };
-            vramList.Controls.Add(vramEmpty);
-            vramList.Resize += (s, e) => vramEmpty.Width = vramList.ClientSize.Width;
+                TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Dim, BackColor = Theme.Card, Dock = DockStyle.Fill, Visible = false };
+            under.Controls.Add(vramEmpty);
             vramList.ItemCheck += (s, e) => {
                 var u = vramList.Items[e.Index].Tag as MemoryUser;
                 if (u != null && u.Protected) e.NewValue = CheckState.Unchecked;
@@ -1263,21 +1395,104 @@ namespace VIctoryLauncher
 
         Label vramEmpty;
 
-        static void DarkHeader(ListView list)
+        static Panel DarkHeader(ListView list) { return DarkHeader(list, -1, 30); }
+
+        // A list as a console's list of rows: the header quiet on the card, taller rows, the picked one lighter, a round
+        // tick where Windows keeps its check box (a click there still ticks it), the first column bright and the rest
+        // muted (`accent`: a column in the accent colour; an item's own ForeColor, e.g. dimmed, wins), dark scroll bars,
+        // and the last column as wide as what the others leave (no white stub at the header's end). Returns the card that
+        // covers the space under the rows (an empty list's message goes on it).
+        static Panel DarkHeader(ListView list, int accent, int rowH)
         {
+            list.OwnerDraw = true;
+            list.BorderStyle = BorderStyle.None;
+            list.BackColor = Theme.Card;
+            list.SmallImageList = new ImageList { ImageSize = new Size(1, rowH) };
+            if (Theme.Dark) Kit.Dark(list, "DarkMode_Explorer");
+            const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             list.DrawColumnHeader += (s, e) => {
-                using (var b = new SolidBrush(Theme.Side)) e.Graphics.FillRectangle(b, e.Bounds);
-                using (var b = new SolidBrush(Theme.Dim))
-                using (var f = new Font("Segoe UI Semibold", 9.5f))
-                {
-                    var sf = new StringFormat { LineAlignment = StringAlignment.Center, Alignment = e.Header.TextAlign == HorizontalAlignment.Right ? StringAlignment.Far : StringAlignment.Near };
-                    var r = new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 12, e.Bounds.Height);
-                    e.Graphics.DrawString(e.Header.Text, f, b, r, sf);
-                }
+                using (var b = new SolidBrush(Theme.Card)) e.Graphics.FillRectangle(b, e.Bounds);
+                bool right = e.Header.TextAlign == HorizontalAlignment.Right;
+                int left = e.ColumnIndex == 0 && list.CheckBoxes ? 34 : 8;
+                using (var f = Theme.UiBold(8.75f))
+                    TextRenderer.DrawText(e.Graphics, e.Header.Text, f, new Rectangle(e.Bounds.X + left, e.Bounds.Y, Math.Max(4, e.Bounds.Width - left - 8), e.Bounds.Height), Theme.Muted,
+                        flags | (right ? TextFormatFlags.Right : TextFormatFlags.Left));
+                using (var p = new Pen(Theme.Rule)) e.Graphics.DrawLine(p, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             };
-            list.DrawItem += (s, e) => { e.DrawDefault = true; };
-            list.DrawSubItem += (s, e) => { e.DrawDefault = true; };
+            list.DrawItem += (s, e) => { };
+            list.DrawSubItem += (s, e) => {
+                var g = e.Graphics;
+                var r = e.Bounds;
+                bool sel = e.Item.Selected;
+                using (var b = new SolidBrush(sel ? Theme.Selected : Theme.Card)) g.FillRectangle(b, r);
+                int x = r.X + 8;
+                if (e.ColumnIndex == 0 && list.CheckBoxes)
+                {
+                    Theme.Smooth(g);
+                    var box = new RectangleF(r.X + 5, r.Y + (r.Height - 18) / 2f, 18, 18);
+                    if (e.Item.Checked)
+                    {
+                        using (var b = new SolidBrush(Theme.SwitchOn)) g.FillEllipse(b, box);
+                        using (var p = new Pen(Theme.KnobOn, 2f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                            g.DrawLines(p, new[] { new PointF(box.X + 5, box.Y + 9.5f), new PointF(box.X + 8, box.Y + 12.5f), new PointF(box.X + 13.5f, box.Y + 6) });
+                    }
+                    else using (var p = new Pen(Theme.Muted, 1.5f)) g.DrawEllipse(p, box.X + 0.75f, box.Y + 0.75f, box.Width - 1.5f, box.Height - 1.5f);
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Default;
+                    x = r.X + 34;
+                }
+                bool own = e.Item.ForeColor != list.ForeColor;
+                var ink = own ? e.Item.ForeColor : e.ColumnIndex == 0 ? Theme.Text : e.ColumnIndex == accent ? Theme.Cyan : sel ? Theme.Soft : Theme.Muted;
+                bool right = list.Columns[e.ColumnIndex].TextAlign == HorizontalAlignment.Right;
+                using (var f = e.ColumnIndex == 0 && !own ? Theme.UiBold(list.Font.Size - 0.5f) : Theme.Ui(list.Font.Size - 0.75f))
+                    TextRenderer.DrawText(g, e.SubItem.Text, f, new Rectangle(x, r.Y, Math.Max(4, r.Right - x - 8), r.Height), ink, flags | (right ? TextFormatFlags.Right : TextFormatFlags.Left));
+            };
+            list.SelectedIndexChanged += (s, e) => list.Invalidate();
+            list.ItemChecked += (s, e) => { try { list.Invalidate(e.Item.Bounds); } catch (Exception) { } };
+            // (From the list's own width and its rows, so it is right before Windows has shown the scroll bar.)
+            Action fit = () => {
+                int n = list.Columns.Count;
+                if (n == 0) return;
+                bool bar = list.Items.Count * rowH > list.Height - 34;
+                int rest = list.Width - (bar ? SystemInformation.VerticalScrollBarWidth : 0);
+                for (int i = 0; i < n - 1; i++) rest -= list.Columns[i].Width;
+                if (rest > 40 && list.Columns[n - 1].Width != rest) list.Columns[n - 1].Width = rest;
+            };
+            // The themed list draws column lines down the empty space under its rows: a plain card covers that space.
+            var cover = new Panel { BackColor = Theme.Card, Visible = false };
+            list.Controls.Add(cover);
+            Action place = () => {
+                if (!list.IsHandleCreated) return;
+                int top = 0;
+                try
+                {
+                    if (list.Items.Count > 0) top = list.Items[list.Items.Count - 1].Bounds.Bottom;
+                    else
+                    {
+                        LvRect hr, lr;
+                        IntPtr header = LvSendMessage(list.Handle, 0x101F, IntPtr.Zero, IntPtr.Zero);   // LVM_GETHEADER
+                        if (header != IntPtr.Zero && LvGetWindowRect(header, out hr) && LvGetWindowRect(list.Handle, out lr)) top = hr.Bottom - lr.Top;
+                    }
+                }
+                catch (Exception) { return; }
+                int h = list.ClientSize.Height - top;
+                if (top > 0 && h > 0)
+                {
+                    if (cover.Bounds != new Rectangle(0, top, list.ClientSize.Width, h)) cover.SetBounds(0, top, list.ClientSize.Width, h);
+                    if (!cover.Visible) cover.Visible = true;
+                }
+                else if (cover.Visible) cover.Visible = false;
+            };
+            list.Resize += (s, e) => { fit(); place(); };
+            list.ClientSizeChanged += (s, e) => { fit(); place(); };
+            list.HandleCreated += (s, e) => { fit(); place(); };
+            list.Invalidated += (s, e) => { fit(); place(); };
+            return cover;
         }
+
+        struct LvRect { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll", EntryPoint = "SendMessage")] static extern IntPtr LvSendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll", EntryPoint = "GetWindowRect")] static extern bool LvGetWindowRect(IntPtr hwnd, out LvRect r);
 
         static readonly HashSet<string> ProtectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "dwm", "csrss", "explorer", "System", "Idle", "svchost", "winlogon", "services", "lsass", "smss", "wininit",
@@ -1386,6 +1601,7 @@ namespace VIctoryLauncher
                         vramList.Items.Add(item);
                     }
                     vramList.EndUpdate();
+                    vramList.Invalidate();
                     vramEmpty.Visible = vramList.Items.Count == 0;
                 }));
             }) { IsBackground = true }.Start();
@@ -1849,6 +2065,7 @@ namespace VIctoryLauncher
             modeInfo.Text = modeIndex < 0 ? "" : Selected.Description;
             presetHeading.Note = PresetSummary();
             presetHeading.Invalidate();
+            if (chipRow != null) chipRow.Chips = RunChips();
             var state = State();
             // A game running (or one just started): the animation clock stops altogether.
             Anim.GameRunning = state != GameState.None || gameProc != null;
@@ -1913,6 +2130,7 @@ namespace VIctoryLauncher
                 : ready && missing.Count == 0 ? L("Game, engine, shaders and Windows are all set. Pick a preset below, or just press play.", "Jogo, motor, shaders e Windows estao prontos. Escolhe uma predefinicao em baixo, ou carrega em jogar.", "Jeu, moteur, shaders et Windows sont prêts. Choisis un préréglage plus bas, ou lance simplement.")
                 : ready ? L("Ready to launch, but running without: ", "Pronto a arrancar, mas a jogar sem: ", "Prêt à lancer, mais sans : ") + string.Join(" · ", missing.ToArray())
                 : why;
+            banner.Tone = state == GameState.Running || busyNow || setupBusy ? -1 : ready && stepsOk && missing.Count == 0 ? 1 : 0;
             heroGhost.Text = !stepsOk || missing.Count > 0 ? L("Fix it", "Corrigir", "Corriger") : L("Setup", "Preparar", "Préparer");
             heroGhost.Invalidate();
             banner.Invalidate();
@@ -2015,6 +2233,28 @@ namespace VIctoryLauncher
 
         // The Play page's engine switch, kept in step with the Hardware page's (and the automatic switch).
         Action showEnginePills;
+        ChipRow chipRow;
+
+        // What a run will use, for the Play page's chips: the picture (internal size and output), the FPS clock, the
+        // version of the mode, borderless, frame generation and the F3 overlay when they are on. Only settings.
+        string[] RunChips()
+        {
+            if (modeIndex < 0) return new string[0];
+            var m = Selected;
+            var list = new List<string>();
+            string scale = EffectiveScale(m.Custom ? custom.Scale : m.Scale);
+            double sc;
+            if (scale != null && double.TryParse(scale, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sc) && sc < 0.999)
+                list.Add(string.Format("{0}×{1} → {2}p", (int)Math.Round(DisplayWidth * sc), (int)Math.Round(DisplayHeight * sc), DisplayHeight));
+            else list.Add(string.Format(L("native {0}p", "{0}p nativo"), DisplayHeight));
+            bool sixty = m.Custom ? custom.Fps == 60 : fps60Box.Checked && !m.UltraLow;
+            list.Add(sixty ? "60 FPS" : "30 FPS");
+            list.Add(L("Version", "Versao", "Version") + " " + ModeVersion);
+            if (borderlessBox.Checked) list.Add(L("Borderless", "Sem bordas", "Sans bordure"));
+            if (smoothBox.Checked && FrameGenAvailable) list.Add(FrameGenChip());
+            if (panelBox.Checked) list.Add("F3 " + L("overlay", "overlay", "overlay"));
+            return list.ToArray();
+        }
 
         void UpdateBanner()
         {
@@ -2041,6 +2281,15 @@ namespace VIctoryLauncher
             banner.FactLabels = labels.ToArray();
             banner.FactValues = values.ToArray();
             banner.FactColors = colors.ToArray();
+            // The same facts as one monospace line for the console look's head ("12 GB VRAM · 31 GB RAM · ReBAR On ...").
+            banner.FactShort = new[] {
+                gpuName,
+                string.Format("{0:0} GB VRAM", vramGb),
+                string.Format("{0:0} GB RAM", ramGb),
+                Wine.Here ? "Linux · " + Wine.Runner : rb,
+                FrameGenAvailable ? fgText : "",
+                UseAmdEngine ? "AMD · Belobug" : L("Standard engine", "Motor padrao", "Moteur standard"),
+            };
             banner.Invalidate();
         }
 
@@ -2247,6 +2496,13 @@ namespace VIctoryLauncher
             set("VICTORY_THIN", "1");
             set("VICTORY_JOIN_PARTS", "8");
             set("VICTORY_UPLOAD_AHEAD", "1");
+            // The submitting thread is the frame's limit outdoors (some 9,000 draws on the deck): the copies into the
+            // card's memory and the sending go to a thread of their own (SUBMIT_SPLIT), and refreshes make memory
+            // read-only with the shared lock let go (PORT_GUARD, renderer port 6). Both from sixmoon 845f2d3, ported
+            // with credit to Biskwit, Belobug and trustno1-coder. On the deck, Luz's settings, RTX 5070 Ti Laptop:
+            // 46.9 -> 44.6 ms a frame with the first, then 46.1 -> 43.3 with the second, 0.3.60 (5/12/2026).
+            set("VICTORY_SUBMIT_SPLIT", "1");
+            set("VICTORY_PORT_GUARD", "1");
             // Every preset: whole textures and the game's buffers from 64 KB on the card. Levels on demand (cgbj's)
             // left ~2,900 textures uploaded in part for minutes (dark, blurry) and cost 1.8 GB more video memory and
             // 1.9 GB more RAM; buffers kept off the card had the card wait for the bus (Ultra Low on an RTX 5070 Ti
@@ -2374,7 +2630,8 @@ namespace VIctoryLauncher
                 set("VICTORY_RIPE_BLOCKS", "2");
                 set("VICTORY_CARD_ROOM_FOR_TARGETS_MB", "768");
                 set("VICTORY_LEVELS_ON_DEMAND", "0");
-                e.Remove("VICTORY_POOL_FULLEST");
+                // (Until 0.3.59 without POOL_FULLEST: 450-560 MB of a 4 GB card lay in holes of half-empty texture blocks.)
+                set("VICTORY_POOL_FULLEST", "1");
                 e.Remove("VICTORY_WINDOWS_BAR_MB");
             }
             // 2 GB of the game's buffers only on cards of 11 GB and more: on 8 GB cards it overfilled video
@@ -2414,15 +2671,24 @@ namespace VIctoryLauncher
             // DLSS Frame Generation or FSR 3 (Hardware.cs): over the preset's upscaler, so after its scale is known.
             VendorFrameGen(e);
             // Cards of 8 GB or less: a reserve of three quarters of the card, not the most Windows allows, and at most
-            // 1 GB (768 MB on 6 GB cards) of the game's buffers on it. All 10 "card removed" stops (887a0005) in 200
+            // 1 GB of the game's buffers on it (768 MB on 4-6 GB cards until 0.3.59: it left out some 160 buffers, 116 MB,
+            // the shaders read over the bus: 6-13 FPS against 26 with 1024, same scene, Ultra Low, RTX 5070 Ti Laptop). All 10 "card removed" stops (887a0005) in 200
             // sessions of 0.3.50-0.3.56 were 4-8 GB cards with the reserve at its most: the driver had no room left for
             // the command lists it records ("Not enough memory resources").
             bool smallCard = vramGb > 0 && vramGb <= 8.5;
             set("VICTORY_VRAM_RESERVE", !reserveBox.Checked ? "0" : smallCard ? ((int)(vramGb * 1024 * 0.75)).ToString() : "max");
             if (smallCard)
             {
-                string cb; int mb, cap = vramGb <= 6.5 ? 768 : 1024;
+                string cb; int mb; const int cap = 1024;
                 if (e.TryGetValue("VICTORY_CARD_BUFFERS_MB", out cb) && int.TryParse(cb, out mb) && mb > cap) set("VICTORY_CARD_BUFFERS_MB", cap.ToString());
+                // Past its budget a small card stays past it and Windows moves its memory into the PC's: an RTX 3050
+                // Laptop 4 GB at 4,349 MB of a budget of 3,367, 1-3 FPS (VI-YG94-2NE4, 0.3.59). Textures idle for a while
+                // are let go from 85% of the budget, the fullest blocks are filled first so the others empty, and small
+                // lists' memory is shared and given back (skornuta's memory stack, as Darner plays with).
+                set("VICTORY_SLOT_EVICT", "1");
+                set("VICTORY_POOL_FULLEST", "1");
+                set("VICTORY_BUDGET_PACK", "1");
+                set("VICTORY_ALLOCATOR_TRIM", "1");
             }
             // The copy and refresh helpers by the PC's logical cores, for everyone: three quarters, at least 4 left to
             // the title's own threads, 2 to 24 (12 -> 8, 16 -> 12, 20 -> 15, 24 -> 18, 32 -> 24). Half of them, at most

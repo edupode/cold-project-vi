@@ -6,6 +6,7 @@
 //! capture holds, `pso` pipeline descriptions, `states` the states textures
 //! are in, `edit` the experiments, `gpu` helpers.
 
+pub(crate) mod census;
 mod edit;
 mod gpu;
 mod hook;

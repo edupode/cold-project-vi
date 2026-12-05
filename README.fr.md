@@ -38,8 +38,9 @@ le jeu à partir de **votre propre copie légale**, sous Windows, grâce à [VIc
 (cette branche : la build cgbj avec l'éclairage de VIctory-NVIDIA et beaucoup de changements à nous). **Aucun fichier
 du jeu n'est inclus.**
 
-### Nouveautés (02/12/2026, 0.3.59)
+### Nouveautés (05/12/2026, 0.3.60)
 
+- **0.3.60 :** plus de FPS dehors dans tous les modes (l'envoi à la carte sur son propre thread et une surveillance mémoire plus légère : 43 ms par image au lieu de 47 sur notre test, sans génération d'images) ; cartes de 4-6 Go (portables RTX 3050 / 4050) dans leur mémoire et le « device removed » avec de petites textures corrigé ; le cache de shaders efface ce qui n'a pas servi depuis 21 jours ; les nouveaux onglets de l'éditeur de sauvegardes (armes, vêtements, voitures, barres, progression, carte) de Xbox Game Trainer 1.4.0.
 - **0.3.59 :** F8, c'est Xbox Game Trainer 1.3.1 : une **triche d'argent** (n'importe quel montant jusqu'à 50 000 000 $ en poche, gardé dans les sauvegardes), des explosions qui marchent et plus de 20 nouvelles triches (super saut, invisible, sans gravité, ivre, gardes du corps, voiture indestructible, une voiture devient la tienne, déverrouiller les voitures, la boîte aux lettres et le coffre de la maison dans ALLER À UN ENDROIT...).
 
 - **0.3.58 :** Linux et Steam Deck via Proton ou Wine, avec un launcher pour Linux (`linux/README.md`) ; 1440p, 2K et 4K ouvrent vraiment le jeu à cette taille (comme une Series X) ; le moteur AMD alternatif se télécharge à nouveau ; trois nouveaux interrupteurs dans les Réglages avancés (ensemble environ 9 % d'IPS en plus en conduisant).

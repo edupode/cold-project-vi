@@ -34,6 +34,22 @@ pub fn use_shader_cache(dir: PathBuf) {
     }
 }
 
+/// Deletes, on a thread of its own, the translations nothing used for `VICTORY_SHADERS_KEEP_DAYS`
+/// days of the cache's own use (21 by default; 0: none ever). Every new translator, and every
+/// setting a translation depends on, writes translations of its own beside the old ones, which
+/// nothing deleted: 78,000 files and 2.8 GB after a week of builds (4 Dec 2026).
+pub fn prune_shader_cache() {
+    let days = std::env::var("VICTORY_SHADERS_KEEP_DAYS").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(21);
+    let Some(cache) = CACHE.get().filter(|_| days > 0) else { return };
+    let start = std::time::SystemTime::now();
+    let _ = std::thread::Builder::new().name("victory-shader-prune".into()).spawn(move || {
+        let (files, bytes) = cache.prune(std::time::Duration::from_secs(u64::from(days) * 24 * 3600), start);
+        if files > 0 {
+            tracing::info!(files, mb = bytes >> 20, days, "old shader translations deleted: nothing used them for that long (VICTORY_SHADERS_KEEP_DAYS=0 keeps them)");
+        }
+    });
+}
+
 /// Shaders found in the cache and translated since the start.
 pub(crate) fn counts() -> (u64, u64) {
     (HITS.load(Ordering::Relaxed), MISSES.load(Ordering::Relaxed))
@@ -199,6 +215,7 @@ fn cached(
             let (counter, what) = if converter.ran.load(Ordering::Relaxed) {
                 (&MISSES, "translated and cached")
             } else {
+                victory_pipeline::used(&path);
                 (&HITS, "from the cache")
             };
             counter.fetch_add(1, Ordering::Relaxed);

@@ -214,6 +214,7 @@ namespace VIctoryLauncher
                 libraryView.Items.Add(item);
             }
             libraryView.EndUpdate();
+            libraryView.Invalidate();
             libraryFilling = false;
         }
 
@@ -229,6 +230,89 @@ namespace VIctoryLauncher
 
         bool GameRunningNow() { try { return State() == GameState.Running; } catch (Exception) { return false; } }
 
+        // ---------------------------------------------------------------- the save editor
+        // Xbox Game Trainer (by edupode) has a save editor of its own: XboxGameTrainer.exe --save-editor --dir <folder>
+        // --lang en|pt. The launcher carries the program inside itself (the resource XboxGameTrainer.exe, taken from the
+        // trainer's latest release when the launcher is built, as victory_cheats.dll is: Cheats.cs), puts it in the tools
+        // folder beside launcher.ini and runs it on the game's saves. A launcher built without it opens the trainer's
+        // releases page instead. The editor itself warns when the game is running.
+        const string SaveEditorExe = "XboxGameTrainer.exe";
+        const string TrainerReleases = "https://github.com/edupode/Xbox-game-trainer/releases/latest";
+
+        static byte[] SaveEditorInside()
+        {
+            try
+            {
+                using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(SaveEditorExe))
+                {
+                    if (s == null) return null;
+                    var bytes = new byte[s.Length];
+                    int at = 0;
+                    while (at < bytes.Length) { int n = s.Read(bytes, at, bytes.Length - at); if (n <= 0) break; at += n; }
+                    return bytes;
+                }
+            }
+            catch (Exception) { return null; }
+        }
+
+        static bool SameBytes(string file, byte[] bytes)
+        {
+            try
+            {
+                var info = new FileInfo(file);
+                if (!info.Exists || info.Length != bytes.LongLength) return false;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    return sha.ComputeHash(File.ReadAllBytes(file)).SequenceEqual(sha.ComputeHash(bytes));
+            }
+            catch (Exception) { return false; }
+        }
+
+        // A path as one command-line argument (a trailing backslash would escape the closing quote).
+        static string Quoted(string path) { return "\"" + (path ?? "").TrimEnd('\\').Replace("\"", "") + "\""; }
+
+        void OpenSaveEditor()
+        {
+            var exe = SaveEditorInside();
+            if (exe == null) { OpenUrl(TrainerReleases); return; }
+            var tools = Path.Combine(Path.GetDirectoryName(dataRoot), "tools");
+            var target = Path.Combine(tools, SaveEditorExe);
+            try
+            {
+                if (!SameBytes(target, exe))
+                {
+                    Directory.CreateDirectory(tools);
+                    File.WriteAllBytes(target, exe);
+                }
+            }
+            catch (Exception ex)
+            {
+                // In use (an editor still open): the copy there is run as it is.
+                if (!File.Exists(target))
+                {
+                    MessageBox.Show(this, L("The save editor could not be put in place: ", "Nao deu para pôr o editor de saves no lugar: ", "L'éditeur de sauvegardes n'a pas pu être installé : ") + ex.Message, "Julia's Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            // The game's saves (searched for SARC* slots by the editor); the data folder while the game has made none yet.
+            var dir = Directory.Exists(SavesDir) ? SavesDir : dataDir;
+            var args = "--save-editor --dir " + Quoted(dir) + " --lang " + (Pt ? "pt" : "en");
+            try
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target, args) { UseShellExecute = false, WorkingDirectory = tools }); }
+                catch (System.ComponentModel.Win32Exception ex)
+                {
+                    // A build of the editor that asks for administrator rights (error 740): Windows asks first.
+                    if (ex.NativeErrorCode != 740) throw;
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target, args) { UseShellExecute = true, Verb = "runas", WorkingDirectory = tools });
+                }
+                Log(L("Save editor opened (Xbox Game Trainer by edupode): ", "Editor de saves aberto (Xbox Game Trainer do edupode): ", "Éditeur de sauvegardes ouvert (Xbox Game Trainer d'edupode) : ") + dir);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, L("The save editor did not start: ", "O editor de saves nao arrancou: ", "L'éditeur de sauvegardes n'a pas démarré : ") + ex.Message, "Julia's Launcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         // The section under "Game saves" on the Hardware & ID page; returns the y below it.
         int SaveLibrarySection(Control page, int X, int y, int W)
         {
@@ -243,19 +327,22 @@ namespace VIctoryLauncher
             card.Controls.Add(intro);
             cy += intro.Height + 10;
             libraryView = new ListView { Location = new Point(20, cy), Size = new Size(W - 40, 190), View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false,
-                BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Font = Theme.Ui(9.25f), MultiSelect = false };
+                BackColor = Theme.Card, ForeColor = Theme.Text, BorderStyle = BorderStyle.None, Font = Theme.Ui(9.75f), MultiSelect = false };
             libraryView.Columns.Add(L("Name", "Nome", "Nom"), W - 40 - 380);
             libraryView.Columns.Add(L("Slot", "Slot", "Empl."), 70);
             libraryView.Columns.Add(L("Saved", "Gravado", "Sauvegardé"), 150);
-            libraryView.Columns.Add("", 150);
-            // The header in the theme's colours (Windows draws it white).
-            libraryView.OwnerDraw = true;
-            libraryView.DrawColumnHeader += (s, e) => {
-                using (var back = new SolidBrush(Theme.Back)) e.Graphics.FillRectangle(back, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.UiBold(9f), new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 6, e.Bounds.Height), Theme.Dim, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-            };
-            libraryView.DrawItem += (s, e) => { e.DrawDefault = true; };
-            libraryView.DrawSubItem += (s, e) => { e.DrawDefault = true; };
+            libraryView.Columns.Add("", 160);
+            // The rows as the theme's list rows (VIctoryLauncher.cs, DarkHeader): taller, the picked one lighter, a round
+            // tick (filled: in the game) where Windows keeps its check box, the name bright, "next game" in the accent.
+            var under = DarkHeader(libraryView, 3, 36);
+            // Nothing kept yet: the empty list says so.
+            var empty = new Label { Text = L("No saves in the library yet.", "Ainda nao ha saves na biblioteca.", "Aucune sauvegarde dans la bibliothèque pour l'instant."),
+                TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted, BackColor = Theme.Card, Font = Theme.Ui(9.75f), Dock = DockStyle.Fill };
+            under.Controls.Add(empty);
+            Action showEmpty = () => { empty.Visible = libraryView.Items.Count == 0; };
+            libraryView.ItemChecked += (s, e) => showEmpty();
+            libraryView.Invalidated += (s, e) => showEmpty();
+            showEmpty();
             libraryView.ItemCheck += (s, e) => {
                 if (libraryFilling) return;
                 var entry = (SaveEntry)libraryView.Items[e.Index].Tag;
@@ -271,7 +358,10 @@ namespace VIctoryLauncher
             card.Controls.Add(libraryView);
             cy += 190 + 12;
             Func<string, bool, Pill> pill = (text, main) => new Pill { Main = main, Text = text, Size = new Size(Kit.PillW(text, 9.25f, 140), 34) };
-            var take = pill(L("Add the game's saves", "Adicionar os saves do jogo", "Ajouter les sauvegardes du jeu"), true);
+            // The save editor (Xbox Game Trainer's), on the game's saves.
+            var edit = pill(L("Edit saves", "Editar saves", "Modifier les sauvegardes"), true);
+            edit.Click += (s, e) => OpenSaveEditor();
+            var take = pill(L("Add the game's saves", "Adicionar os saves do jogo", "Ajouter les sauvegardes du jeu"), false);
             take.Click += (s, e) => {
                 if (GameRunningNow()) return;
                 var lib = LoadLibrary();
@@ -314,7 +404,7 @@ namespace VIctoryLauncher
             };
             var open = pill(L("Open folder", "Abrir pasta", "Ouvrir le dossier"), false);
             open.Click += (s, e) => { Directory.CreateDirectory(SaveLibraryDir); try { System.Diagnostics.Process.Start("explorer.exe", "\"" + SaveLibraryDir + "\""); } catch (Exception) { } };
-            cy = Kit.Row(card, 20, cy, W - 40, take, next, rename, copy, delete, open) + 14;
+            cy = Kit.Row(card, 20, cy, W - 40, edit, take, next, rename, copy, delete, open) + 14;
             card.Height = cy;
             page.Controls.Add(card);
             FillLibraryView();

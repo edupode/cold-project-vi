@@ -10,13 +10,14 @@
 //! - `PORT_CONSTANTS=1` drew an all-black window under RADV/vkd3d, `FAULT_UNLOCKED=1` and the fault-redirected
 //!   safe copy (`SAFE_COPY`) crashed on faults Wine did not route in time, `CARD_STEPS=2` corrupted faces on
 //!   RDNA 3/4;
+//! - `SUBMIT_SPLIT` and `PORT_GUARD` (0.3.60) have not been tried under Wine;
 //! - six pipelines never finish compiling on RADV, so a long pipeline wait is spent every frame.
 //!
 //! So under Wine (ntdll exports `wine_get_version`) these are set before anything reads them, whatever the
 //! launcher chose; `VICTORY_WINE=0` keeps the launcher's. Windows is never touched.
 
 /// The settings for Wine, and why each.
-const UNDER_WINE: [(&str, &str); 9] = [
+const UNDER_WINE: [(&str, &str); 11] = [
     ("VICTORY_THIN", "0"),
     ("VICTORY_JOIN_PARTS", "1"),
     ("VICTORY_UPLOAD_AHEAD", "0"),
@@ -26,6 +27,9 @@ const UNDER_WINE: [(&str, &str); 9] = [
     ("VICTORY_PORT_CONSTANTS", "0"),
     ("VICTORY_SAFE_COPY", "0"),
     ("VICTORY_CARD_STEPS", "1"),
+    // Not tried under Wine yet (0.3.60): as before there.
+    ("VICTORY_SUBMIT_SPLIT", "0"),
+    ("VICTORY_PORT_GUARD", "0"),
 ];
 
 /// Wine's version when this runs under Wine or Proton.

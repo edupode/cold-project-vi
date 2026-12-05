@@ -421,7 +421,7 @@ namespace VIctoryLauncher
                 var what = L(f.What[0], f.What[1], f.What[2]);
                 int noteH = Kit.TextH(what, noteFont, W - whatX - 20);
                 int h = Math.Max(40, noteH + 14);
-                var box = new CheckBox { Text = FlagTitle(f), Checked = true, Location = new Point(20, by + (h - 24) / 2), Size = new Size(boxW, 24), ForeColor = Theme.Text, BackColor = Theme.Card, Font = nameFont };
+                var box = new Toggle { Text = FlagTitle(f), Checked = true, Location = new Point(20, by + (h - 24) / 2), Size = new Size(boxW, 24), ForeColor = Theme.Text, BackColor = Theme.Card, Font = nameFont };
                 box.CheckedChanged += (s, e) => {
                     if (fillingCustom) return;
                     if (!box.Checked && !ConfirmBaseOff(flag)) { fillingCustom = true; box.Checked = true; fillingCustom = false; return; }

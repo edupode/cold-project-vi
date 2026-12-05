@@ -43,6 +43,11 @@ jobs:
           $size = (Get-Item launcher/victory_cheats.dll).Length
           if ($size -lt 500KB) { throw "victory_cheats.dll from $tag is $size bytes" }
           "F8 cheats: Xbox Game Trainer $tag, $size bytes"
+          # The trainer's own program, from the same release: the save library's "Edit saves" runs it (--save-editor, SaveLibrary.cs).
+          gh release download $tag -R edupode/Xbox-game-trainer -p XboxGameTrainer.exe -D launcher --clobber
+          $exeSize = (Get-Item launcher/XboxGameTrainer.exe).Length
+          if ($exeSize -lt 1MB) { throw "XboxGameTrainer.exe from $tag is $exeSize bytes" }
+          "Save editor: Xbox Game Trainer $tag, $exeSize bytes"
       - name: Launcher
         shell: cmd
         run: launcher\build-launcher.cmd "%CD%\dist\Julia's Launcher.exe"
