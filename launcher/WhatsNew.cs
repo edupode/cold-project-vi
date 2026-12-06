@@ -19,6 +19,12 @@ namespace VIctoryLauncher
     partial class LauncherForm
     {
         static readonly string[] NewEn = {
+            "IN 0.3.61",
+            "  •  Edit saves (Xbox Game Trainer 1.5.0): EVERYTHING, every value of a save in a tree you can search, with the game's names where we know them.",
+            "  •  Edit saves: compare two saves to see what changed, and make a new save from one (a free slot, everything at its most if you want).",
+            "  •  F8 cheats by edupode, built in as no other launcher has them: money, invincible, any car or weapon, teleports, chaos and more.",
+            "  •  Runs on the edupode engine, our own engine based on VIctory.",
+            "",
             "IN 0.3.60",
             "  •  More FPS outdoors on every mode: the sending to the card on a thread of its own and a lighter memory watch (43 ms a frame where it was 47 on our test).",
             "  •  4-6 GB cards (RTX 3050 and 4050 laptops): the game kept under the card's memory, the buffers the CPU writes in the PC's memory, and the 'device removed' with small textures fixed.",
@@ -295,6 +301,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewPt = {
+            "NA 0.3.61",
+            "  •  Editar saves (Xbox Game Trainer 1.5.0): TUDO, todos os valores de um save numa árvore com pesquisa, com os nomes do jogo onde os conhecemos.",
+            "  •  Editar saves: compara dois saves para ver o que mudou, e cria um save novo a partir de outro (um slot livre, tudo no máximo se quiseres).",
+            "  •  Cheats do F8 do edupode, incluídos como em nenhum outro launcher: dinheiro, invencível, qualquer carro ou arma, teleportes, caos e mais.",
+            "  •  Corre no motor edupode, o nosso motor baseado no VIctory.",
+            "",
             "NA 0.3.60",
             "  •  Mais FPS na rua em todos os modos: o envio para a placa numa thread propria e uma vigia da memoria mais leve (43 ms por frame onde eram 47 no nosso teste).",
             "  •  Placas de 4-6 GB (portateis RTX 3050 e 4050): o jogo fica dentro da memoria da placa, os buffers que o processador escreve vao para a memoria do PC, e o 'device removed' com texturas pequenas foi corrigido.",
@@ -571,6 +583,12 @@ namespace VIctoryLauncher
         };
 
         static readonly string[] NewFr = {
+            "DANS LA 0.3.61",
+            "  •  Modifier les sauvegardes (Xbox Game Trainer 1.5.0) : TOUT, chaque valeur d'une sauvegarde dans un arbre avec recherche, avec les noms du jeu quand nous les connaissons.",
+            "  •  Comparer deux sauvegardes pour voir ce qui a changé, et créer une sauvegarde à partir d'une autre (un emplacement libre, tout au maximum si vous voulez).",
+            "  •  Les cheats F8 d'edupode, intégrés comme dans aucun autre launcher : argent, invincible, n'importe quelle voiture ou arme, téléportations, chaos et plus.",
+            "  •  Tourne sur le moteur edupode, notre moteur basé sur VIctory.",
+            "",
             "DANS LA 0.3.60",
             "  •  Plus de FPS dehors dans tous les modes : l'envoi à la carte sur son propre thread et une surveillance mémoire plus légère (43 ms par image au lieu de 47 sur notre test).",
             "  •  Cartes de 4-6 Go (portables RTX 3050 et 4050) : le jeu reste dans la mémoire de la carte, les buffers écrits par le processeur vont dans la mémoire du PC, et le « device removed » avec de petites textures est corrigé.",

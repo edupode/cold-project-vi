@@ -25,7 +25,7 @@
 > [!NOTE]
 > **Ceci est un remake par [@edupode](https://github.com/edupode)** de l'idée de Cold Project VI, appelé en interne
 > **« luz »** (*lumière* en portugais, d'après le travail sur l'éclairage par lequel il a commencé). Il réunit
-> [VIctory](https://github.com/Marvisak/VIctory), la build cgbj (cputroll/cgbj-reupload), le travail de Leonidas et
+> VIctory (Marvisak), la build cgbj (cputroll/cgbj-reupload), le travail de Leonidas et
 > d'AnyXboxSeries, le fork VIctory-NVIDIA (trustno1-coder) et, à travers lui, foxhound (readmet3xt-lab), cool_fox (codec-d) et le VIctory de DexNom, les corrections de rendu de fxceless et des adaptations
 > d'un fork AMD (avatarmanz/VIctory-7900XTX), réglés et étendus pour un portable NVIDIA. Ce n'est pas le Cold Project
 > VI d'origine (felicienradio/cold-project-vi), dont la page a inspiré celle-ci.
@@ -34,12 +34,14 @@
 > **Ce dépôt ne contient aucun fichier du jeu** : ni exécutable, ni données, ni shaders extraits. Il vous faut votre
 > propre copie du jeu. Sans lien avec le studio ou l'éditeur du jeu, ni approuvé par eux.
 
-le jeu à partir de **votre propre copie légale**, sous Windows, grâce à [VIctory](https://github.com/Marvisak/VIctory)
-(cette branche : la build cgbj avec l'éclairage de VIctory-NVIDIA et beaucoup de changements à nous). **Aucun fichier
+le jeu à partir de **votre propre copie légale**, sous Windows, sur le **moteur edupode**, notre propre
+moteur basé sur VIctory de Marvisak (dont le dépôt a été retiré le 1er décembre 2026) : la build cgbj avec l'éclairage
+de VIctory-NVIDIA et beaucoup de changements à nous. **Aucun fichier
 du jeu n'est inclus.**
 
-### Nouveautés (05/12/2026, 0.3.60)
+### Nouveautés (06/12/2026, 0.3.61)
 
+- **0.3.61 :** l'**éditeur de sauvegardes avec tout** (Xbox Game Trainer 1.5.0) : chaque valeur d'une sauvegarde dans un arbre avec recherche, avec les noms du jeu quand ils sont connus ; comparer deux sauvegardes pour voir ce qu'une mission a changé ; une nouvelle sauvegarde à partir d'une ouverte (un emplacement libre, tout au maximum si vous voulez). Les **cheats F8** (argent jusqu'à 50 000 000 $ gardé dans les sauvegardes, invincible, n'importe quelle voiture ou arme, téléportations, chaos...) sont faits par edupode et intégrés comme dans aucun autre launcher. Tourne sur le moteur edupode, basé sur VIctory.
 - **0.3.60 :** plus de FPS dehors dans tous les modes (l'envoi à la carte sur son propre thread et une surveillance mémoire plus légère : 43 ms par image au lieu de 47 sur notre test, sans génération d'images) ; cartes de 4-6 Go (portables RTX 3050 / 4050) dans leur mémoire et le « device removed » avec de petites textures corrigé ; le cache de shaders efface ce qui n'a pas servi depuis 21 jours ; les nouveaux onglets de l'éditeur de sauvegardes (armes, vêtements, voitures, barres, progression, carte) de Xbox Game Trainer 1.4.0.
 - **0.3.59 :** F8, c'est Xbox Game Trainer 1.3.1 : une **triche d'argent** (n'importe quel montant jusqu'à 50 000 000 $ en poche, gardé dans les sauvegardes), des explosions qui marchent et plus de 20 nouvelles triches (super saut, invisible, sans gravité, ivre, gardes du corps, voiture indestructible, une voiture devient la tienne, déverrouiller les voitures, la boîte aux lettres et le coffre de la maison dans ALLER À UN ENDROIT...).
 

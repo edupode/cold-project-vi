@@ -1,9 +1,11 @@
 ## Julia's Launcher {tag} is out 🚀
 
-🚀 **More FPS outdoors, every mode**: sending to the card on a thread of its own and a lighter memory watch (43 ms a frame where it was 47 on our test, no frame generation).
-🎮 **4-6 GB cards** (RTX 3050 / 4050 laptops): the game stays under the card's memory, and the "device removed" with small textures is fixed.
-🧹 **No more shader pile-up**: translations nothing used for 21 days delete themselves, so the cache stops eating your disk.
-💾 **Save editor** (Hardware & ID > Edit saves): weapons and ammo, clothes, garages and car upgrades, health and stamina bars, challenges, collectibles and the map. From **Xbox Game Trainer 1.4.0** by edupode: https://github.com/edupode/Xbox-game-trainer
+💾 **The save editor, now with everything in it** (Hardware & ID > Edit saves, from **Xbox Game Trainer 1.5.0**):
+• **Everything**: every value of your save (about 160,000) in a tree you can search, with the game's names where we know them.
+• **Compare two saves**: see exactly what a mission or a purchase changed.
+• **New save from this one**: a new slot made from your save, everything at its most if you want (new: tell us if it shows in the game's menu).
+🎮 **F8 cheats**, made by edupode: no other launcher has them built in. Money up to $50,000,000 kept in your saves, invincible, infinite ammo, any car or weapon, teleports, chaos and dozens more. Xbox Game Trainer brings them to other VIctory builds too: https://github.com/edupode/Xbox-game-trainer
+⚙️ Runs on the **edupode engine**, our own engine based on VIctory.
 
 **Install**
 🔄 On 0.3.29 or newer it installs itself within 5 minutes while the game is closed; older: download it once (below).

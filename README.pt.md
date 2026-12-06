@@ -24,7 +24,7 @@
 
 > [!NOTE]
 > **Isto é um remake de [@edupode](https://github.com/edupode)** da ideia do Cold Project VI, com o nome interno
-> **"luz"**. Junta o [VIctory](https://github.com/Marvisak/VIctory), a build do cgbj (cputroll/cgbj-reupload), o
+> **"luz"**. Junta o VIctory (Marvisak), a build do cgbj (cputroll/cgbj-reupload), o
 > trabalho do Leonidas e do AnyXboxSeries, o fork VIctory-NVIDIA (trustno1-coder) e, através dele, o foxhound (readmet3xt-lab), o cool_fox (codec-d) e o VIctory do DexNom, as correções de renderização do fxceless e adaptações de um fork AMD
 > (avatarmanz/VIctory-7900XTX), afinados e alargados para um portátil NVIDIA. Não é o Cold Project VI original
 > (felicienradio/cold-project-vi), cuja página inspirou esta.
@@ -33,12 +33,13 @@
 > **Este repositório não tem ficheiros do jogo**: nem executável, nem dados, nem shaders extraídos. Precisas da
 > tua própria cópia do jogo. Sem ligação nem apoio do estúdio ou da editora do jogo.
 
-o jogo a partir da **tua própria cópia legal**, no Windows, através do
-[VIctory](https://github.com/Marvisak/VIctory). Este ramo é a build do cgbj com a iluminação do VIctory-NVIDIA
-e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
+o jogo a partir da **tua própria cópia legal**, no Windows, no **motor edupode**, o nosso motor baseado no
+VIctory do Marvisak (cujo repositório foi retirado a 1 de dezembro de 2026): a build do cgbj com a iluminação do
+VIctory-NVIDIA e muitas mudanças nossas. **Não inclui ficheiros do jogo.**
 
-### Novidades (05/12/2026, 0.3.60)
+### Novidades (06/12/2026, 0.3.61)
 
+- **0.3.61:** o **editor de saves com tudo** (Xbox Game Trainer 1.5.0): todos os valores de um save numa árvore com pesquisa, com os nomes do jogo onde se conhecem; comparar dois saves para ver o que uma missão mudou; um save novo a partir de um aberto (um slot livre, tudo no máximo se quiseres). Os **cheats do F8** (dinheiro até $50.000.000 guardado nos saves, invencível, qualquer carro ou arma, teleportes, caos...) são feitos pelo edupode e vêm incluídos como em nenhum outro launcher. Corre no motor edupode, baseado no VIctory.
 - **0.3.60:** mais FPS na rua em todos os modos (o envio para a placa numa thread própria e uma vigia da memória mais leve: 43 ms por frame onde eram 47 no nosso teste, sem frame generation); placas de 4-6 GB (portáteis RTX 3050 / 4050) dentro da sua memória e o "device removed" com texturas pequenas corrigido; a cache de shaders apaga o que nada usou em 21 dias; as abas novas do editor de saves (armas, roupa, carros, barras, progresso, mapa) do Xbox Game Trainer 1.4.0.
 - **0.3.59:** o F8 é o Xbox Game Trainer 1.3.1: **cheat de dinheiro** (qualquer quantia até $50.000.000 no bolso, fica nos saves), explosões que funcionam e mais de 20 cheats novos (super salto, invisível, sem gravidade, bêbado, guarda-costas, carro indestrutível, um carro passa a ser teu, destrancar os carros à volta, a caixa do correio e o cofre de casa em IR PARA UM SÍTIO...).
 
@@ -189,6 +190,8 @@ metade em muitos PCs e fica desligada, o FIX STRETCHED FACES do F1 liga-a. Um mo
 e menos buffers feitos de antemão: até 1,6 GB a menos de memória do PC emprestada à placa, mesma imagem e FPS.
 
 **0.3.47:** NVIDIA: com o Resizable BAR ligado na BIOS, o launcher liga-o sozinho para o victory.exe no driver.
+
+**0.3.61:** Xbox Game Trainer 1.5.0 (a vista Tudo do editor de saves, comparar, save novo a partir de um aberto); sem mudanças no motor.
 
 **0.3.60:** VICTORY_SUBMIT_SPLIT e VICTORY_PORT_GUARD ligados em todos os modos (sixmoon 845f2d3; 46,9 -> 44,6 e 46,1 -> 43,3 ms por frame na rua), as portas do journal e da varredura da Leila (cerca de 1 ms), filas por thread para o que espera pela placa, folga no orçamento das placas pequenas e buffers de envio na memória do PC (depois do Darner), limpeza da cache de shaders ao fim de 21 dias, o editor de saves do Xbox Game Trainer 1.4.0.
 

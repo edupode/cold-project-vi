@@ -36,7 +36,7 @@
 > [!NOTE]
 > **This is a remake by [@edupode](https://github.com/edupode)** of the Cold Project VI idea, internally
 > called **"luz"** (Portuguese for *light*, after the lighting work it started with). It combines
-> [VIctory](https://github.com/Marvisak/VIctory), the cgbj build (cputroll/cgbj-reupload), Leonidas's and
+> VIctory (Marvisak), the cgbj build (cputroll/cgbj-reupload), Leonidas's and
 > AnyXboxSeries's work, the VIctory-NVIDIA fork (trustno1-coder) and through it foxhound (readmet3xt-lab), cool_fox (codec-d) and DexNom's VIctory, fxceless's rendering fixes and adaptations from an AMD fork
 > (avatarmanz/VIctory-7900XTX), tuned and extended for an NVIDIA laptop. It is not the upstream Cold Project
 > VI (felicienradio/cold-project-vi), whose page inspired this one.
@@ -58,12 +58,14 @@
 > Hope this helps anyone, missions are already possible and doesn't crash even after long sessions  
 > on menus it goes from 30-32/33fps now its 60 fixed  
 
-the game from **your own legally obtained copy**, on Windows, through [VIctory](https://github.com/Marvisak/VIctory)
-(this branch: the cgbj build with the VIctory-NVIDIA lighting and many changes of our own). **No game files are
+the game from **your own legally obtained copy**, on Windows, on the **edupode engine**, our own engine
+based on VIctory by Marvisak (whose repository was taken down on 1 Dec 2026): the cgbj build with the VIctory-NVIDIA
+lighting and many changes of our own. **No game files are
 included.**
 
-### What's new (05/12/2026, 0.3.60)
+### What's new (06/12/2026, 0.3.61)
 
+- **0.3.61:** the **save editor with everything in it** (Xbox Game Trainer 1.5.0): every value of a save in a tree you can search, with the game's names where known; compare two saves to see what a mission changed; a new save made from an open one (a free slot, everything at its most if you want). The **F8 cheats** (money up to $50,000,000 kept in saves, invincible, any car or weapon, teleports, chaos...) are made by edupode and built in as in no other launcher. Runs on the edupode engine, based on VIctory.
 - **0.3.60:** more FPS outdoors on every mode (sending to the card on its own thread and a lighter memory watch: 43 ms a frame where it was 47 on our test, no frame generation); 4-6 GB cards (RTX 3050 / 4050 laptops) kept under their memory and the "device removed" with small textures fixed; the shader cache deletes what nothing used for 21 days; the save editor's new tabs (weapons, clothes, cars, bars, progress, map) from Xbox Game Trainer 1.4.0.
 - **0.3.59:** F8 is Xbox Game Trainer 1.3.1: a **money cheat** (any amount up to $50,000,000 in your pocket, kept in your saves), explosions that work, and over 20 new cheats (super jump, invisible, no gravity, drunk, bodyguards, unbreakable car, make a car yours, unlock the cars around, the home mailbox and safe in GO TO PLACE...).
 
@@ -211,6 +213,8 @@ off, F1's FIX STRETCHED FACES turns it on. A DLSS model saved by another launche
 fewer buffers made ahead: up to 1.6 GB less of the PC's memory lent to the card, same picture and FPS.
 
 **0.3.47:** NVIDIA: with Resizable BAR on in the BIOS, the launcher turns it on for victory.exe in the driver by itself.
+
+**0.3.61:** Xbox Game Trainer 1.5.0 (the save editor's Everything view, compare, new save from an open one); no engine change.
 
 **0.3.60:** VICTORY_SUBMIT_SPLIT and VICTORY_PORT_GUARD on in every mode (sixmoon 845f2d3; 46.9 -> 44.6 and 46.1 -> 43.3 ms a frame outdoors), Leila's journal and sweep ports (about 1 ms), queues per thread for what waits on the card, small-card budget headroom and upload buffers in the PC's memory (after Darner), shader cache pruning after 21 days, Xbox Game Trainer 1.4.0's save editor.
 
